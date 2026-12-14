@@ -1,5 +1,5 @@
 // Regenerate RELEASE whenever a cached file changes.
-const RELEASE = '6b58552aef2b8c51';
+const RELEASE = '1fac9566bff65240';
 const prefix = 'barojabda-floorplan:' + self.registration.scope + ':';
 const cacheName = prefix + RELEASE;
 const assetPaths = ['index.html', 'pwa.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];

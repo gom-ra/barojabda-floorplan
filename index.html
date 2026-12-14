@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>바로잡다 누수 피해 평면도 작성기</title>
   <style>
     :root{--ink:#17231f;--muted:#66736d;--line:#d9e1dd;--paper:#fff;--soft:#f4f7f5;--green:#18a565;--green2:#0f7d4d;--red:#df3c32;--blue:#2563eb;--shadow:0 10px 28px rgba(21,49,36,.10)}
@@ -38,6 +38,8 @@
       .modal{max-height:95dvh;overflow:auto}
     }
     @media (pointer:coarse){.modal input,.field input{font-size:16px}.top-actions .btn{min-height:44px}}
+    .top-actions .btn.ghost{background:#31594a;color:#fff;border-color:#6e9485}
+    .top-actions .btn:disabled{opacity:.55}
     @media print{html,body{position:static;width:auto;height:auto;overflow:visible;background:#fff}.app{display:block;height:auto}header,.tools,.right,footer,.canvas-head,.finish-bar,.selection-bar{display:none!important}main{display:block;padding:0}.canvas-shell{border:0;box-shadow:none;width:100%;height:auto;overflow:visible}#board{display:block;width:100%;height:auto;aspect-ratio:1200/760}@page{size:landscape;margin:8mm}}
   </style>
 </head>
