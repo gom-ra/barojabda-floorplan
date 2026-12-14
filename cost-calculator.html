@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시공 원가 계산기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mute:light-dark(#5b5f66,#9fb3a8);--line:light-dark(#e3e6e8,#1d3328);--panel:light-dark(#f6f8f7,#0c1c14);--mist:light-dark(#eafaf2,#0f2a1d);--g:#00a862;--gd:light-dark(#007a47,#3fd394);--warn:light-dark(#c62828,#ff8a80);--c1:light-dark(#8f99a1,#4b5d55);--c2:light-dark(#c9d1d6,#2f4339);--c4:light-dark(#0b0b10,#e9f3ee)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num,.big{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+header{padding:28px max(5vw,16px) 6px;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:66ch}
+main{max-width:1240px;margin:0 auto;padding:16px max(5vw,16px) 32px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+.in{display:grid;gap:16px}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg)}
+.card h2{font-size:19px;margin:0 0 12px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card h2 .num{font-size:17px;color:var(--gd);white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px}
+label{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+.f{position:relative}
+input,select{width:100%;font:500 17px "Space Grotesk","Noto Sans KR",sans-serif;padding:10px 46px 10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:46px}
+input.t,select{font:16px "Noto Sans KR",sans-serif;padding-right:12px}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.u{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:14px;pointer-events:none}
+.calc{font-size:13px;color:var(--mute);margin-top:10px;line-height:1.6}
+.calc b{color:var(--ink);font-weight:500}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:52px;font-size:16px;background:var(--bg);color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.items{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 9em 44px;gap:8px}
+.item input{min-height:44px;font-size:16px}
+button{font:500 15px "Noto Sans KR",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.x{padding:0;font-size:20px;color:var(--mute)}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}
+details.card summary{cursor:pointer;font-weight:700;font-size:17px;min-height:30px}
+details.card[open] summary{margin-bottom:12px}
+.src{font-size:13px;color:var(--mute);margin:12px 0 0;padding-left:18px}
+.out{background:var(--mist);border-radius:16px;overflow:hidden}
+@media(min-width:901px){.out{position:sticky;top:16px}}
+.hero{background:var(--g);color:#fff;padding:22px 24px}
+.hero .lab{font-size:15px;opacity:.92}
+.big{font-size:clamp(44px,6.5vw,68px);line-height:1.02;font-weight:700;white-space:nowrap}
+.hero .sub{font-size:15px;opacity:.92;margin-top:6px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.trio div{background:var(--mist);padding:12px 14px}
+.trio span{display:block;font-size:13px;color:var(--mute)}
+.trio b{font:700 clamp(18px,2.4vw,22px) "Space Grotesk",sans-serif;white-space:nowrap}
+.bar{display:flex;height:30px;margin:18px 24px 8px;border-radius:6px;overflow:hidden;background:var(--c2)}
+.bar span{height:100%;transition:width .35s ease}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 24px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+table{width:calc(100% - 48px);margin:14px 24px 4px;border-collapse:collapse}
+td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;white-space:nowrap;padding-left:10px}
+tr.k td{font-weight:700;border-bottom:2px solid var(--ink)}
+tr.h td{font-size:13px;color:var(--mute);padding-top:16px;border-bottom:0}
+td small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.warn{display:none;margin:12px 24px 0;padding:12px 14px;border-radius:10px;border:1.5px solid var(--warn);color:var(--warn);font-weight:500}
+.warn.on{display:block}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding:14px 24px 22px}
+.toast{font-size:14px;color:var(--gd);align-self:center}
+.note{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.bar span{transition:none}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.out{order:-1}}
+@media(max-width:420px){.hero,.acts{padding-inline:16px}.bar{margin-inline:16px}.legend{padding:0 16px}table{width:calc(100% - 32px);margin-inline:16px}.warn{margin-inline:16px}.item{grid-template-columns:minmax(0,1fr) 7.5em 44px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>시공 원가 · 공사비 계산기</h1>
+  <p>목공·도배 인원과 자재 수량을 넣고, 단가 설정에서 일당과 자재 단가를 입력하세요.</p>
+</header>
+<main>
+  <section class="in">
+    <div class="card">
+      <div class="grid" style="margin-bottom:12px">
+        <div><label for="site">현장명</label><input id="site" class="t" data-k="site" placeholder="예: 신가동 ○○아파트"></div>
+        <div><label for="partner">소개 업체</label><input id="partner" class="t" data-k="partner" placeholder="예: ○○누수탐지"></div>
+      </div>
+      <div class="seg" role="group" aria-label="현장 유형">
+        <button type="button" id="mIns" aria-pressed="true">보험 청구건 · 원가 ×<span id="lIns">3</span></button>
+        <button type="button" id="mSelf" aria-pressed="false">자비 현장 · 원가 ×<span id="lSelf">2</span></button>
+      </div>
+      <div class="seg" role="group" aria-label="원가 입력 방식" style="margin-top:10px">
+        <button type="button" id="srcQuote" aria-pressed="false">시공팀 견적 금액 입력</button>
+        <button type="button" id="srcCalc" aria-pressed="true">자재·인건비로 산출</button>
+      </div>
+    </div>
+
+    <div class="card" id="quoteCard" hidden>
+      <h2>시공팀 견적 <span class="num" id="sumQ">0원</span></h2>
+      <div class="items" id="quotes"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" id="addQuote">시공팀 추가</button></div>
+      <div class="calc">시공팀에서 받은 공사비(원가)를 그대로 넣으세요. 목공팀·도배팀처럼 여러 팀 견적이면 줄을 추가하면 합산돼요.</div>
+    </div>
+
+    <div id="calcCards" class="in">
+    <div class="card">
+      <h2>목공 <span class="num" id="sumW">0원</span></h2>
+      <div class="grid">
+        <div><label for="wT">기술자 인원·일수 합계</label><div class="f"><input id="wT" data-k="wT" inputmode="decimal"><span class="u">품</span></div></div>
+        <div><label for="wH">조공 인원·일수 합계</label><div class="f"><input id="wH" data-k="wH" inputmode="decimal"><span class="u">품</span></div></div>
+        <div><label for="wArea">목공 시공 면적</label><div class="f"><input id="wArea" data-k="wArea" inputmode="decimal"><span class="u" id="wAreaU">㎡</span></div></div>
+        <div><label for="wUnit">면적 단위</label><select id="wUnit" data-k="wUnit"><option value="py">평</option><option value="m2">㎡ (제곱미터)</option></select></div>
+        <div><label for="wLay">석고 겹수</label><select id="wLay" data-k="wLay"><option value="1">1겹</option><option value="2">2겹</option></select></div>
+        <div><label for="wBoard">석고 장수 (직접 입력 시)</label><div class="f"><input id="wBoard" data-k="wBoard" inputmode="decimal" placeholder="면적으로 자동"><span class="u">장</span></div></div>
+        <div><label for="wWoodM">각재 3×3 (직접 입력 시)</label><div class="f"><input id="wWoodM" data-k="wWoodM" inputmode="decimal" placeholder="면적으로 자동"><span class="u">개</span></div></div>
+      </div>
+      <div class="calc" id="calcW"></div>
+    </div>
+
+    <div class="card">
+      <h2>도배 <span class="num" id="sumP">0원</span></h2>
+      <div class="grid">
+        <div><label for="pT">기술자 인원·일수 합계</label><div class="f"><input id="pT" data-k="pT" inputmode="decimal"><span class="u">품</span></div></div>
+        <div><label for="pH">조공 인원·일수 합계</label><div class="f"><input id="pH" data-k="pH" inputmode="decimal"><span class="u">품</span></div></div>
+        <div><label for="pArea">도배 면적</label><div class="f"><input id="pArea" data-k="pArea" inputmode="decimal"><span class="u" id="pAreaU">평</span></div></div>
+        <div><label for="pUnit">면적 단위</label><select id="pUnit" data-k="pUnit"><option value="py">평</option><option value="m2">㎡ (제곱미터)</option></select></div>
+        <div><label for="pRoll">롤 수 (직접 입력 시)</label><div class="f"><input id="pRoll" data-k="pRoll" inputmode="decimal" placeholder="면적으로 자동"><span class="u">롤</span></div></div>
+      </div>
+      <div class="calc" id="calcP"></div>
+    </div>
+
+    <div class="card">
+      <h2>기타 공정·경비 <span class="num" id="sumE">0원</span></h2>
+      <div class="items" id="items"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" id="addItem">항목 추가</button></div>
+      <div class="calc">철거, 장판, 페인트, 짐 이동·보양, 폐기물, 운반비 등을 원 단위로 넣으세요.</div>
+    </div>
+    </div>
+
+    <details class="card" id="setDet">
+      <summary>단가·기준 설정</summary>
+      <div class="grid">
+        <div><label for="sTech">기술자 일당</label><div class="f"><input id="sTech" data-k="sTech" inputmode="numeric"><span class="u">원</span></div></div>
+        <div><label for="sHelp">조공 일당</label><div class="f"><input id="sHelp" data-k="sHelp" inputmode="numeric"><span class="u">원</span></div></div>
+        <div><label for="sBoard">석고 1장 (9.5T 900×1800)</label><div class="f"><input id="sBoard" data-k="sBoard" inputmode="numeric"><span class="u">원</span></div></div>
+        <div><label for="sBLoss">석고 로스</label><div class="f"><input id="sBLoss" data-k="sBLoss" inputmode="decimal"><span class="u">%</span></div></div>
+        <div><label for="sWood">각재 3×3 1개 (3.6m)</label><div class="f"><input id="sWood" data-k="sWood" inputmode="numeric"><span class="u">원</span></div></div>
+        <div><label for="sWoodPy">각재 평당 개수 (로스 포함)</label><div class="f"><input id="sWoodPy" data-k="sWoodPy" inputmode="decimal"><span class="u">개</span></div></div>
+        <div><label for="sWSub">목공 부자재 (기술자 1품당)</label><div class="f"><input id="sWSub" data-k="sWSub" inputmode="numeric"><span class="u">원</span></div></div>
+        <div><label for="sRoll">도배지 1롤</label><div class="f"><input id="sRoll" data-k="sRoll" inputmode="numeric"><span class="u">원</span></div></div>
+        <div><label for="sRollPy">1롤 시공 면적</label><div class="f"><input id="sRollPy" data-k="sRollPy" inputmode="decimal"><span class="u">평</span></div></div>
+        <div><label for="sRLoss">도배지 로스</label><div class="f"><input id="sRLoss" data-k="sRLoss" inputmode="decimal"><span class="u">%</span></div></div>
+        <div><label for="sPSub">도배 부자재 (평당)</label><div class="f"><input id="sPSub" data-k="sPSub" inputmode="numeric"><span class="u">원</span></div></div>
+        <div><label for="sIns">보험 공사비 배수</label><div class="f"><input id="sIns" data-k="sIns" inputmode="decimal"><span class="u">배</span></div></div>
+        <div><label for="sSelf">자비 공사비 배수</label><div class="f"><input id="sSelf" data-k="sSelf" inputmode="decimal"><span class="u">배</span></div></div>
+        <div><label for="sExp">지출 계산용 원가 배수</label><div class="f"><input id="sExp" data-k="sExp" inputmode="decimal"><span class="u">배</span></div></div>
+        <div><label for="override">확정 공사비 (삭감 후 등, 선택)</label><div class="f"><input id="override" data-k="override" inputmode="numeric" placeholder="비우면 배수로 계산"><span class="u">원</span></div></div>
+      </div>
+      <div style="margin-top:12px"><button type="button" id="resetSet">단가 기본값으로</button></div>
+      <ul class="src">
+        <li>석고 9.5T 900×1800: 온라인 판매가 일반 5,200원, 방균 5,700원 — 말씀하신 4,000~6,000원 범위가 맞아요. 기본값 5,000원.</li>
+        <li>각재 30×30×3600(한치각·다루끼): 번들 기준 2,700~2,800원 — 약 3,000원이 맞아요. 기본값 2,800원.</li>
+        <li>도배지: 1롤 약 5평 시공이 일반 기준이고, 실크 일반 라인 1롤 약 2.8만~3.4만 원 — 기본값 3만 원, 로스 5%.</li>
+        <li>도배 부자재(풀·본드·초배지·실리콘·폐기물): 실크 평당 2,000~2,500원, 합지 1,000~1,500원 수준 — 기본값 2,500원.</li>
+        <li>각재 평당 5.5개: 천장 반자틀 @450, 받이 @900, 달대 포함 약 15m에 로스 10~15%를 더한 추정값이에요(1평 = 3.3058㎡). 부분 보수로 기존 틀을 살리면 직접 입력하세요.</li>
+        <li>목공 부자재(타카핀·피스·본드·퍼티·실리콘)는 확인된 시세가 없어 기술자 1품당 2만 원으로 잡은 추정값이에요. 실제 영수증 기준으로 고쳐 쓰세요.</li>
+      </ul>
+    </details>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="newSite">새 현장 (입력 비우기)</button></div>
+  </section>
+
+  <section class="out" aria-live="polite">
+    <div class="trio">
+      <div><span>시공 원가</span><b id="tC">0</b></div>
+      <div><span id="tTl">공사비</span><b id="tT">0</b></div>
+      <div><span>순수익</span><b id="tK">0</b></div>
+    </div>
+    <div class="warn" id="warn">순수익이 0 이하예요. 확정 공사비나 원가를 다시 확인하세요.</div>
+    <div class="bar" id="bar" role="img" aria-label="공사비 구성"></div>
+    <div class="legend">
+      <span><i style="background:var(--c1)"></i>시공 원가</span>
+      <span><i style="background:var(--c2)"></i>원가 가산분</span>
+      <span><i style="background:var(--c4)"></i>순수익</span>
+    </div>
+    <table><tbody id="tb"></tbody></table>
+    <div class="acts">
+      <button class="pri" id="copyIn" type="button">내부 보고용 복사</button>
+      <span class="toast" id="toast"></span>
+    </div>
+  </section>
+</main>
+<p class="note">일당과 자재 단가는 0원으로 시작합니다. 입력값은 현재 브라우저에 저장됩니다.</p>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SET={sTech:0,sHelp:0,sBoard:0,sBLoss:10,sWood:0,sWoodPy:5.5,sWSub:0,sRoll:0,sRollPy:5,sRLoss:5,sPSub:0,sIns:1,sSelf:1,sExp:1,override:""};
+const SAMPLE={site:'',partner:'',mode:'ins',wT:2,wH:1,wArea:20,wUnit:'m2',wLay:'1',wBoard:'',wWoodM:'',pT:2,pH:1,pArea:15,pUnit:'py',pRoll:'',items:[{n:'철거·폐기물',v:''},{n:'짐 이동·보양',v:''},{n:'장판',v:''},{n:'페인트',v:''}],src:'quote',quotes:[{n:'시공팀 견적',v:''}]};
+const BOARD_M2=1.62;
+let S={};
+
+const num=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0};
+const blank=v=>String(v??'').trim()==='';
+const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const M=n=>{const r=Math.round(n/1000)/10;return r.toLocaleString('ko-KR',{maximumFractionDigits:1})+'만원'};
+const fx=n=>(Math.round(n*100)/100).toLocaleString('ko-KR');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function load(){
+  let s=null;try{s=JSON.parse(localStorage.getItem('feeCalc2')||'null')}catch(e){}
+  S=Object.assign({},SET,SAMPLE,s||{});
+  if(!Array.isArray(S.items))S.items=[];
+  if(!Array.isArray(S.quotes)||!S.quotes.length)S.quotes=[{n:'시공팀 견적',v:''}];
+  if(!S.src)S.src='quote';
+  document.querySelectorAll('[data-k]').forEach(el=>el.value=S[el.dataset.k]??'');
+}
+function save(){try{localStorage.setItem('feeCalc2',JSON.stringify(S))}catch(e){}}
+
+function drawItems(){
+  $('items').innerHTML=S.items.map((it,i)=>`<div class="item"><input class="t" data-i="${i}" data-f="n" value="${esc(it.n)}" aria-label="항목명"><div class="f"><input data-i="${i}" data-f="v" inputmode="numeric" value="${esc(it.v)}" aria-label="${esc(it.n)} 금액"><span class="u">원</span></div><button class="x" type="button" data-del="${i}" aria-label="삭제">×</button></div>`).join('');
+}
+
+function drawQuotes(){
+  $('quotes').innerHTML=S.quotes.map((it,i)=>`<div class="item"><input class="t" data-q="${i}" data-f="n" value="${esc(it.n)}" aria-label="시공팀·공정 이름"><div class="f"><input data-q="${i}" data-f="v" inputmode="numeric" value="${esc(it.v)}" aria-label="${esc(it.n)} 금액"><span class="u">원</span></div><button class="x" type="button" data-qdel="${i}" aria-label="삭제">×</button></div>`).join('');
+}
+
+function compute(){
+  const g=k=>num(S[k]);
+  const tech=g('sTech'),help=g('sHelp');
+  // 목공
+  const wLab=g('wT')*tech+g('wH')*help;
+  const PY=3.3058,toPy=(a,u)=>u==='m2'?a/PY:a;
+  const wPy=toPy(g('wArea'),S.wUnit),wM2=wPy*PY;
+  const autoB=wM2>0?Math.ceil(wM2*num(S.wLay||1)/BOARD_M2*(1+g('sBLoss')/100)):0;
+  const autoW=wPy>0?Math.ceil(wPy*g('sWoodPy')-1e-9):0;
+  const woods=blank(S.wWoodM)?autoW:g('wWoodM');
+  const boards=blank(S.wBoard)?autoB:g('wBoard');
+  const wBoard=boards*g('sBoard'),wWood=woods*g('sWood'),wSub=g('wT')*g('sWSub');
+  const wSum=wLab+wBoard+wWood+wSub;
+  // 도배
+  const pLab=g('pT')*tech+g('pH')*help;
+  const rp=g('sRollPy')||5;
+  const pPy=toPy(g('pArea'),S.pUnit);
+  const autoR=pPy>0?Math.ceil(pPy/rp*(1+g('sRLoss')/100)):0;
+  const rolls=blank(S.pRoll)?autoR:g('pRoll');
+  const pRollC=rolls*g('sRoll'),pSub=pPy*g('sPSub');
+  const pSum=pLab+pRollC+pSub;
+  // 기타
+  const eSum=S.items.reduce((a,it)=>a+num(it.v),0);
+  const qSum=S.quotes.reduce((a,it)=>a+num(it.v),0);
+  const isQ=S.src==='quote';
+  const C=isQ?qSum:wSum+pSum+eSum;
+  const mult=S.mode==='self'?g('sSelf'):g('sIns');
+  const byMult=C*mult;
+  const T=blank(S.override)?byMult:g('override');
+  const E=C*g('sExp'),P=T-E,K=Math.max(P,0);
+  return {wPy,wM2,autoW,woods,pPy,qSum,isQ,tech,help,wLab,autoB,boards,wBoard,wWood,wSub,wSum,pLab,autoR,rolls,pRollC,pSub,pSum,eSum,C,mult,byMult,T,E,P,K,rp};
+}
+
+function render(){
+  const r=compute(),g=k=>num(S[k]);
+  $('mIns').setAttribute('aria-pressed',S.mode!=='self');$('mSelf').setAttribute('aria-pressed',S.mode==='self');
+  $('srcQuote').setAttribute('aria-pressed',r.isQ);$('srcCalc').setAttribute('aria-pressed',!r.isQ);
+  $('quoteCard').hidden=!r.isQ;$('calcCards').hidden=r.isQ;$('sumQ').textContent=W(r.qSum);
+  $('lIns').textContent=fx(g('sIns'));$('lSelf').textContent=fx(g('sSelf'));
+  $('sumW').textContent=W(r.wSum);$('sumP').textContent=W(r.pSum);$('sumE').textContent=W(r.eSum);
+  $('wBoard').placeholder=r.autoB?`자동 ${r.autoB}장`:'면적으로 자동';
+  $('pRoll').placeholder=r.autoR?`자동 ${r.autoR}롤`:'면적으로 자동';
+  $('wWoodM').placeholder=r.autoW?`자동 ${r.autoW}개`:'면적으로 자동';
+  $('wAreaU').textContent=S.wUnit==='m2'?'㎡':'평';$('pAreaU').textContent=S.pUnit==='m2'?'㎡':'평';
+  $('calcW').innerHTML=`인건비 <b>${W(r.wLab)}</b> (기술자 ${fx(g('wT'))}품 × ${W(r.tech)} + 조공 ${fx(g('wH'))}품 × ${W(r.help)})<br>석고 <b>${W(r.wBoard)}</b> (${r.boards}장 × ${W(g('sBoard'))}${blank(S.wBoard)&&r.wM2?`, ${fx(r.wM2)}㎡ × ${S.wLay}겹 ÷ 1.62㎡ + 로스 ${fx(g('sBLoss'))}%`:''}) · 각재 <b>${W(r.wWood)}</b> (${r.woods}개 × ${W(g('sWood'))}${blank(S.wWoodM)&&r.wPy?`, ${fx(r.wPy)}평 × 평당 ${fx(g('sWoodPy'))}개`:''}) · 부자재 <b>${W(r.wSub)}</b>`;
+  $('calcP').innerHTML=`인건비 <b>${W(r.pLab)}</b> (기술자 ${fx(g('pT'))}품 + 조공 ${fx(g('pH'))}품)<br>도배지 <b>${W(r.pRollC)}</b> (${r.rolls}롤 × ${W(g('sRoll'))}${blank(S.pRoll)&&r.pPy?`, ${fx(r.pPy)}평 ÷ ${fx(r.rp)}평 + 로스 ${fx(g('sRLoss'))}%`:''}) · 부자재 <b>${W(r.pSub)}</b> (${fx(r.pPy)}평 × ${W(g('sPSub'))})`;
+
+  const mlab=S.mode==='self'?'자비':'보험';
+  $('tC').textContent=M(r.C);$('tT').textContent=M(r.T);$('tK').textContent=M(r.P);
+  $('tTl').textContent=blank(S.override)?`공사비 (${mlab} ×${fx(r.mult)})`:'확정 공사비';
+  $('warn').classList.toggle('on',r.T>0&&r.P<=0);
+  const base=Math.max(r.T,r.E,1);
+  $('bar').innerHTML=[[r.C,'var(--c1)'],[r.E-r.C,'var(--c2)'],[Math.max(r.K,0),'var(--c4)']].map(([v,c])=>`<span style="width:${Math.max(v,0)/base*100}%;background:${c}"></span>`).join('');
+  const rows=[
+    ['h',r.isQ?'시공팀 견적':'원가 산출'],
+    ...(r.isQ?S.quotes.filter(q=>num(q.v)>0).map(q=>['',esc(q.n),'',num(q.v)]):[['','목공','',r.wSum],['','도배','',r.pSum],['','기타 공정·경비','',r.eSum]]),
+    ['k','시공 원가','',r.C],
+    ['h','공사비와 순수익'],
+    ['','공사비',blank(S.override)?`${mlab} 현장: 원가 × ${fx(r.mult)}`:`확정 금액 (배수 기준이면 ${M(r.byMult)})`,r.T],
+    ['','지출로 잡는 금액',`원가 × ${fx(g('sExp'))}`,r.E],
+    ['k','순수익','공사비 − 지출',r.P],
+  ];
+  $('tb').innerHTML=rows.map(x=>x[0]==='h'?`<tr class="h"><td colspan="2">${x[1]}</td></tr>`:`<tr class="${x[0]}"><td>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</td><td class="num">${W(x[3])}</td></tr>`).join('');
+  save();
+  return r;
+}
+
+function copy(text){navigator.clipboard.writeText(text).then(()=>flash('복사했어요'),()=>flash('복사가 막혔어요. 직접 선택해 복사하세요'))}
+function flash(t){$('toast').textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$('toast').textContent='',2500)}
+
+$('copyIn').addEventListener('click',()=>{
+  const r=render(),g=k=>num(S[k]);
+  const ex=S.items.filter(it=>num(it.v)>0).map(it=>`  - ${it.n}: ${W(num(it.v))}`).join('\n');
+  const head=`[시공 원가 정산] ${S.site||'현장명 미입력'}${S.partner?' / '+S.partner:''} (${S.mode==='self'?'자비':'보험'})`;
+  const tail=`■ 공사비: ${W(r.T)}${blank(S.override)?` (원가 × ${fx(r.mult)})`:' (확정 금액)'}
+■ 지출(원가×${fx(g('sExp'))}): ${W(r.E)}
+■ 순수익: ${W(r.P)}`;
+  if(r.isQ){copy(`${head}
+■ 시공 원가(시공팀 견적): ${W(r.C)}
+${S.quotes.filter(q=>num(q.v)>0).map(q=>` · ${q.n}: ${W(num(q.v))}`).join('\n')}
+${tail}`);return}
+  copy(`${head}
+■ 시공 원가: ${W(r.C)}
+ · 목공 ${W(r.wSum)} — 인건비 ${W(r.wLab)}(기술자 ${fx(g('wT'))}품, 조공 ${fx(g('wH'))}품), 석고 ${r.boards}장 ${W(r.wBoard)}, 각재 ${r.woods}개 ${W(r.wWood)}, 부자재 ${W(r.wSub)}
+ · 도배 ${W(r.pSum)} — 인건비 ${W(r.pLab)}(기술자 ${fx(g('pT'))}품, 조공 ${fx(g('pH'))}품), 도배지 ${r.rolls}롤 ${W(r.pRollC)}, 부자재 ${W(r.pSub)}
+ · 기타 ${W(r.eSum)}${ex?'\n'+ex:''}
+■ 공사비: ${W(r.T)}${blank(S.override)?` (원가 × ${fx(r.mult)})`:' (확정 금액)'}
+■ 지출(원가×${fx(g('sExp'))}): ${W(r.E)}
+■ 순수익: ${W(r.P)}`);
+});
+
+document.querySelector('.in').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.k){S[t.dataset.k]=t.value;render()}
+  else if(t.dataset.i){S.items[+t.dataset.i][t.dataset.f]=t.value;render()}
+  else if(t.dataset.q){S.quotes[+t.dataset.q][t.dataset.f]=t.value;render()}
+});
+$('quotes').addEventListener('click',e=>{const d=e.target.dataset.qdel;if(d!==undefined){S.quotes.splice(+d,1);if(!S.quotes.length)S.quotes.push({n:'시공팀 견적',v:''});drawQuotes();render()}});
+$('addQuote').addEventListener('click',()=>{S.quotes.push({n:'도배팀',v:''});drawQuotes();render()});
+$('srcQuote').addEventListener('click',()=>{S.src='quote';render()});
+$('srcCalc').addEventListener('click',()=>{S.src='calc';render()});
+document.querySelector('.in').addEventListener('change',e=>{if(e.target.dataset.k){S[e.target.dataset.k]=e.target.value;render()}});
+$('items').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){S.items.splice(+d,1);drawItems();render()}});
+$('addItem').addEventListener('click',()=>{S.items.push({n:'기타',v:''});drawItems();render()});
+$('mIns').addEventListener('click',()=>{S.mode='ins';render()});
+$('mSelf').addEventListener('click',()=>{S.mode='self';render()});
+$('resetSet').addEventListener('click',()=>{Object.assign(S,SET);Object.keys(SET).forEach(k=>$(k).value=SET[k]);render()});
+$('newSite').addEventListener('click',()=>{
+  ['site','partner','wT','wH','wArea','wBoard','wWoodM','pT','pH','pArea','pRoll','override'].forEach(k=>{S[k]='';$(k).value=''});
+  S.wLay='1';$('wLay').value='1';S.items=SAMPLE.items.map(it=>({n:it.n,v:''}));S.quotes=[{n:'시공팀 견적',v:''}];drawItems();drawQuotes();render();
+});
+
+load();drawItems();drawQuotes();render();
+}
+</script>
+</body>
+</html>
