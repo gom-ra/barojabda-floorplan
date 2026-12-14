@@ -40,7 +40,7 @@
     @media (pointer:coarse){.modal input,.field input{font-size:16px}.top-actions .btn{min-height:44px}}
     .top-actions .btn.ghost{background:#31594a;color:#fff;border-color:#6e9485}
     .top-actions .btn:disabled{opacity:.55}
-    @media print{html,body{position:static;width:auto;height:auto;overflow:visible;background:#fff}.app{display:block;height:auto}header,.tools,.right,footer,.canvas-head,.finish-bar,.selection-bar{display:none!important}main{display:block;padding:0}.canvas-shell{border:0;box-shadow:none;width:100%;height:auto;overflow:visible}#board{display:block;width:100%;height:auto;aspect-ratio:1200/760}@page{size:landscape;margin:8mm}}
+    @media print{html,body{position:static;width:auto;height:auto;overflow:visible;background:#fff}.app{display:block;height:auto}header,.tools,.right,footer,.canvas-head,.finish-bar,.selection-bar{display:none!important}main{display:block;padding:0}.canvas-shell{border:0;box-shadow:none;width:100%;height:auto;overflow:visible}#board{display:block;width:100%;height:auto;aspect-ratio:2400/1520}@page{size:landscape;margin:8mm}}
   </style>
 </head>
 <body>
@@ -49,8 +49,8 @@
     <div class="brand"><div class="logo">✓</div><div><b>바로잡다 누수 피해 평면도 작성기</b><span>설치 없이, 쉽고 정확하게 피해 범위를 기록하세요</span></div></div>
     <div class="top-actions">
       <button class="btn ghost icon" id="undoBtn" title="실행취소 (Ctrl+Z)">↶</button><button class="btn ghost icon" id="redoBtn" title="다시실행 (Ctrl+Y)">↷</button>
-      <button class="btn ghost minor" id="saveBtn" aria-label="작업 JSON 저장 또는 공유">💾 <span class="txt">작업 저장</span></button><button class="btn ghost minor" id="loadBtn" aria-label="작업 JSON 불러오기">📂 <span class="txt">불러오기</span></button>
-      <button class="btn ghost" id="printBtn" aria-label="PDF 인쇄">🖨️ <span class="txt">인쇄·PDF</span></button><button class="btn accent" id="pngBtn" aria-label="PNG 저장 또는 공유">⬇ <span class="txt">PNG 저장</span></button>
+      <button class="btn ghost minor" id="saveBtn" aria-label="작업 JSON 저장">💾 <span class="txt">작업 저장</span></button><button class="btn ghost minor" id="loadBtn" aria-label="작업 JSON 불러오기">📂 <span class="txt">불러오기</span></button>
+      <button class="btn ghost" id="printBtn" aria-label="PDF 인쇄">🖨️ <span class="txt">인쇄·PDF</span></button><button class="btn accent" id="pngBtn" aria-label="PNG 저장">⬇ <span class="txt">PNG 저장</span></button>
       <input type="file" id="fileInput" accept="application/json,.json" hidden>
     </div>
   </header>
@@ -70,10 +70,10 @@
     </aside>
     <section class="canvas-shell">
       <div class="canvas-head"><div class="pill" id="guideText">선택 도구 · 도형을 클릭해 선택하고 끌어서 이동하세요</div></div>
-      <svg id="board" viewBox="0 0 1200 760" xmlns="http://www.w3.org/2000/svg" aria-label="평면도 그리기 영역">
+      <svg id="board" viewBox="0 0 2400 1520" xmlns="http://www.w3.org/2000/svg" aria-label="평면도 그리기 영역">
         <defs><pattern id="smallGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8eeeb" stroke-width="1"/></pattern><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#smallGrid)"/><path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d7e0dc" stroke-width="1.3"/></pattern></defs>
-        <rect width="1200" height="760" fill="#fff"/><rect width="1200" height="760" fill="url(#grid)"/>
-        <g id="content"></g><g id="draft"></g><g id="exportLegend" transform="translate(950 620)"></g>
+        <rect width="2400" height="1520" fill="#fff"/><rect width="2400" height="1520" fill="url(#grid)"/>
+        <g id="content"></g><g id="draft"></g><g id="exportLegend" transform="translate(2150 1380)"></g>
       </svg>
       <div class="finish-bar" id="finishBar"><span id="finishHint">점을 계속 찍거나 영역을 완성하세요</span><button class="done" id="finishBtn">영역 완성</button><button class="cancel" id="cancelBtn">취소</button></div>
       <div class="selection-bar" id="selectionBar"><span id="selectionCount"></span><button class="group" id="multiGroupBtn">하나로 묶기</button><button class="group" id="spaceNameBtn">공간 이름</button><button class="group" id="dimensionBtn">치수 입력</button><button class="remove" id="multiDeleteBtn">삭제</button></div>
@@ -93,7 +93,7 @@
 (()=>{'use strict';
   const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
   const board=$('#board'), content=$('#content'), draft=$('#draft'), props=$('#properties'), finishBar=$('#finishBar'), selectionBar=$('#selectionBar');
-  const W=1200,H=760, baseView={x:0,y:0,w:W,h:H}; let view={...baseView};
+  const W=2400,H=1520, baseView={x:0,y:0,w:W,h:H}; let view={...baseView};
   let items=[], selected=null, selectedIds=[], tool='select', temp=null, poly=[], hover=null, drag=null, marquee=null, ceilingStroke=null, history=[], future=[], pendingGroupId=null, pendingWallId=null, pendingLabelPoint=null, pinch=null;
   const activeTouches=new Map();
   let drawingPointer=null, gesture=false, pendingTap=null;
@@ -215,7 +215,7 @@
     if(gesture){
       if(!pinch||activeTouches.size<2||!activeTouches.has(e.pointerId))return;
       const {distance,center}=touchGeometry();
-      const w=Math.max(300,Math.min(2400,pinch.view.w*pinch.distance/distance)),h=w*H/W;
+      const w=Math.max(300,Math.min(W*2,pinch.view.w*pinch.distance/distance)),h=w*H/W;
       const rect=board.getBoundingClientRect(),scale=Math.min(rect.width/w,rect.height/h);
       if(!scale)return;
       view={x:pinch.anchor.x-w/2-(center.clientX-rect.left-rect.width/2)/scale,
@@ -263,7 +263,7 @@
   ['touchstart','touchmove','gesturestart','gesturechange','gestureend'].forEach(type=>board.addEventListener(type,e=>e.preventDefault(),{passive:false}));
   board.addEventListener('dblclick',e=>{if(tool==='ceiling'&&poly.length>=3){e.preventDefault();poly.pop();finishPoly();}});
   board.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e),factor=e.deltaY>0?1.12:.89;zoomAt(p,factor)},{passive:false});
-  function zoomAt(p,f){const nw=Math.max(300,Math.min(2400,view.w*f)),nh=nw*H/W;const rx=(p.x-view.x)/view.w,ry=(p.y-view.y)/view.h;view={x:p.x-rx*nw,y:p.y-ry*nh,w:nw,h:nh};applyView();}
+  function zoomAt(p,f){const nw=Math.max(300,Math.min(W*2,view.w*f)),nh=nw*H/W;const rx=(p.x-view.x)/view.w,ry=(p.y-view.y)/view.h;view={x:p.x-rx*nw,y:p.y-ry*nh,w:nw,h:nh};applyView();}
   function applyView(){board.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`)}
   $$('.tool[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('#autoScaleBtn').onclick=autoScaleByDimensions;$('#finishBtn').onclick=finishPoly;$('#cancelBtn').onclick=()=>{cancelPoly();toast('그리기를 취소했습니다.')};
   $('#nameOk').onclick=()=>{const value=$('#roomName').value.trim()||'공간',before=snapshot();if(pendingLabelPoint){items.push({id:uid(),type:'label',x:pendingLabelPoint.x,y:pendingLabelPoint.y,text:value});pendingLabelPoint=null}else{const group=items.filter(i=>i.groupId===pendingGroupId);if(!group.length)return;group.forEach(i=>i.groupName=value)}history.push(before);future=[];pendingGroupId=null;$('#nameModal').classList.remove('show');render();toast(`${value} 이름을 표시했습니다.`);};
@@ -274,14 +274,13 @@
   addEventListener('keydown',e=>{if(e.target.matches('input'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}else if(e.key==='Delete'||e.key==='Backspace')deleteSelected();else if(e.key==='Escape')cancelPoly();else if(e.key==='Enter'&&poly.length)finishPoly()});
   function toast(msg,duration=1800){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),duration)}
   function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-  async function shareOrDownload(blob,name,title){try{const file=new File([blob],name,{type:blob.type||'application/octet-stream'});if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({title,files:[file]});return'shared'}}catch(error){if(error?.name==='AbortError')return'cancelled'}download(blob,name);return'downloaded'}
   function readFileText(file){if(file.text)return file.text();return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsText(file)})}
-  $('#saveBtn').onclick=async()=>{const data={app:'바로잡다 누수 피해 평면도 작성기',version:2,savedAt:new Date().toISOString(),items:clone(items)},blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const result=await shareOrDownload(blob,'누수피해_평면도_작업.json','누수 피해 평면도 작업 파일');if(result==='shared')toast('공유 메뉴에서 “파일에 저장”을 선택할 수 있습니다.',3000);else if(result==='downloaded')toast('작업 파일을 저장했습니다.')};
+  $('#saveBtn').onclick=async()=>{const data={app:'바로잡다 누수 피해 평면도 작성기',version:2,savedAt:new Date().toISOString(),items:clone(items)},blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,'누수피해_평면도_작업.json');toast('작업 파일 다운로드를 시작했습니다.')};
   $('#loadBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await readFileText(file));if(!data||!Array.isArray(data.items)||data.items.some(i=>!i||typeof i!=='object'||typeof i.type!=='string'||typeof i.id!=='string'))throw Error();const before=snapshot();items=clone(data.items);history.push(before);future=[];clearSelection();view={...baseView};applyView();render();toast('파일 앱에서 작업 파일을 불러왔습니다.')}catch{alert('올바른 평면도 작업 JSON 파일이 아닙니다.')}finally{e.target.value=''}};
   let beforePrintView=null;function restorePrintView(){if(!beforePrintView)return;view=beforePrintView;beforePrintView=null;applyView()}addEventListener('afterprint',restorePrintView);
   $('#printBtn').onclick=()=>{beforePrintView={...view};view={...baseView};applyView();clearSelection();render();requestAnimationFrame(()=>window.print())};
   function canvasBlob(canvas,type){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('이미지 변환 실패')),type))}
-  $('#pngBtn').onclick=async()=>{const button=$('#pngBtn');button.disabled=true;clearSelection();render();try{const copy=board.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.setAttribute('width','2000');copy.setAttribute('height',String(Math.round(2000*H/W)));copy.setAttribute('viewBox',`0 0 ${W} ${H}`);const xml=new XMLSerializer().serializeToString(copy),url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'})),img=new Image();try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const c=document.createElement('canvas');c.width=2000;c.height=Math.round(2000*H/W);const x=c.getContext('2d');if(!x)throw Error();x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);const blob=await canvasBlob(c,'image/png'),result=await shareOrDownload(blob,'누수피해_평면도.png','누수 피해 평면도');if(result==='shared')toast('공유 메뉴에서 저장하거나 전송할 수 있습니다.',3000);else if(result==='downloaded')toast('PNG 파일을 저장했습니다.')}finally{URL.revokeObjectURL(url)}}catch{alert('PNG 이미지를 만들지 못했습니다. Safari를 새로고침한 뒤 다시 시도해 주세요.')}finally{button.disabled=false}};
+  $('#pngBtn').onclick=async()=>{const button=$('#pngBtn');button.disabled=true;clearSelection();render();try{const copy=board.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.setAttribute('width','4000');copy.setAttribute('height',String(Math.round(4000*H/W)));copy.setAttribute('viewBox',`0 0 ${W} ${H}`);const xml=new XMLSerializer().serializeToString(copy),url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'})),img=new Image();try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const c=document.createElement('canvas');c.width=4000;c.height=Math.round(4000*H/W);const x=c.getContext('2d');if(!x)throw Error();x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);const blob=await canvasBlob(c,'image/png');download(blob,'누수피해_평면도.png');toast('PNG 다운로드를 시작했습니다.')}finally{URL.revokeObjectURL(url)}}catch{alert('PNG 이미지를 만들지 못했습니다. Safari를 새로고침한 뒤 다시 시도해 주세요.')}finally{button.disabled=false}};
   const sample=()=>{const before=snapshot(),living=uid(),kitchen=uid();items=[
     ...[[150,150,600,150,'4500'],[600,150,600,500,'3500'],[600,500,150,500,'4500'],[150,500,150,150,'3500']].map(a=>({id:uid(),type:'wall',x1:a[0],y1:a[1],x2:a[2],y2:a[3],dimension:a[4],groupId:living,groupName:'거실'})),
     ...[[600,150,920,150,'3200'],[920,150,920,500,'3500'],[920,500,600,500,'3200'],[600,500,600,150,'3500']].map(a=>({id:uid(),type:'wall',x1:a[0],y1:a[1],x2:a[2],y2:a[3],dimension:a[4],groupId:kitchen,groupName:'주방'})),
