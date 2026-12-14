@@ -86,8 +86,8 @@ td small{display:block;font-size:13px;color:var(--mute);font-weight:400}
         <div><label for="partner">소개 업체</label><input id="partner" class="t" data-k="partner" placeholder="예: ○○누수탐지"></div>
       </div>
       <div class="seg" role="group" aria-label="현장 유형">
-        <button type="button" id="mIns" aria-pressed="true">보험 청구건 · 원가 ×<span id="lIns">3</span></button>
-        <button type="button" id="mSelf" aria-pressed="false">자비 현장 · 원가 ×<span id="lSelf">2</span></button>
+        <button type="button" id="mIns" aria-pressed="true">보험 청구건</button>
+        <button type="button" id="mSelf" aria-pressed="false">자비 현장</button>
       </div>
       <div class="seg" role="group" aria-label="원가 입력 방식" style="margin-top:10px">
         <button type="button" id="srcQuote" aria-pressed="false">시공팀 견적 금액 입력</button>
@@ -151,10 +151,8 @@ td small{display:block;font-size:13px;color:var(--mute);font-weight:400}
         <div><label for="sRollPy">1롤 시공 면적</label><div class="f"><input id="sRollPy" data-k="sRollPy" inputmode="decimal"><span class="u">평</span></div></div>
         <div><label for="sRLoss">도배지 로스</label><div class="f"><input id="sRLoss" data-k="sRLoss" inputmode="decimal"><span class="u">%</span></div></div>
         <div><label for="sPSub">도배 부자재 (평당)</label><div class="f"><input id="sPSub" data-k="sPSub" inputmode="numeric"><span class="u">원</span></div></div>
-        <div><label for="sIns">보험 공사비 배수</label><div class="f"><input id="sIns" data-k="sIns" inputmode="decimal"><span class="u">배</span></div></div>
-        <div><label for="sSelf">자비 공사비 배수</label><div class="f"><input id="sSelf" data-k="sSelf" inputmode="decimal"><span class="u">배</span></div></div>
         <div><label for="sExp">지출 계산용 원가 배수</label><div class="f"><input id="sExp" data-k="sExp" inputmode="decimal"><span class="u">배</span></div></div>
-        <div><label for="override">확정 공사비 (삭감 후 등, 선택)</label><div class="f"><input id="override" data-k="override" inputmode="numeric" placeholder="비우면 배수로 계산"><span class="u">원</span></div></div>
+        <div><label for="override">확정 공사비</label><div class="f"><input id="override" data-k="override" inputmode="numeric" placeholder="공사비 직접 입력"><span class="u">원</span></div></div>
       </div>
       <div style="margin-top:12px"><button type="button" id="resetSet">단가 기본값으로</button></div>
       <ul class="src">
@@ -189,12 +187,12 @@ td small{display:block;font-size:13px;color:var(--mute);font-weight:400}
     </div>
   </section>
 </main>
-<p class="note">일당과 자재 단가는 0원으로 시작합니다. 입력값은 현재 브라우저에 저장됩니다.</p>
+<p class="note">입력값은 현재 브라우저에 저장됩니다.</p>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const SET={sTech:0,sHelp:0,sBoard:0,sBLoss:10,sWood:0,sWoodPy:5.5,sWSub:0,sRoll:0,sRollPy:5,sRLoss:5,sPSub:0,sIns:1,sSelf:1,sExp:1,override:""};
+const SET={sTech:300000,sHelp:170000,sBoard:5000,sBLoss:10,sWood:2800,sWoodPy:5.5,sWSub:20000,sRoll:30000,sRollPy:5,sRLoss:5,sPSub:2500,sExp:1,override:""};
 const SAMPLE={site:'',partner:'',mode:'ins',wT:2,wH:1,wArea:20,wUnit:'m2',wLay:'1',wBoard:'',wWoodM:'',pT:2,pH:1,pArea:15,pUnit:'py',pRoll:'',items:[{n:'철거·폐기물',v:''},{n:'짐 이동·보양',v:''},{n:'장판',v:''},{n:'페인트',v:''}],src:'quote',quotes:[{n:'시공팀 견적',v:''}]};
 const BOARD_M2=1.62;
 let S={};
@@ -208,7 +206,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 function load(){
   let s=null;try{s=JSON.parse(localStorage.getItem('feeCalc2')||'null')}catch(e){}
-  S=Object.assign({},SET,SAMPLE,s||{});
+  if(s&&!s.unitDefaultsRestored){
+    const rates=['sTech','sHelp','sBoard','sWood','sWSub','sRoll','sPSub'];
+    if(rates.every(key=>s[key]===0))rates.forEach(key=>delete s[key]);
+    delete s.sIns;
+    delete s.sSelf;
+  }
+  S=Object.assign({},SET,SAMPLE,s||{},{unitDefaultsRestored:true});
   if(!Array.isArray(S.items))S.items=[];
   if(!Array.isArray(S.quotes)||!S.quotes.length)S.quotes=[{n:'시공팀 견적',v:''}];
   if(!S.src)S.src='quote';
@@ -250,11 +254,9 @@ function compute(){
   const qSum=S.quotes.reduce((a,it)=>a+num(it.v),0);
   const isQ=S.src==='quote';
   const C=isQ?qSum:wSum+pSum+eSum;
-  const mult=S.mode==='self'?g('sSelf'):g('sIns');
-  const byMult=C*mult;
-  const T=blank(S.override)?byMult:g('override');
+  const hasPrice=!blank(S.override),T=g("override");
   const E=C*g('sExp'),P=T-E,K=Math.max(P,0);
-  return {wPy,wM2,autoW,woods,pPy,qSum,isQ,tech,help,wLab,autoB,boards,wBoard,wWood,wSub,wSum,pLab,autoR,rolls,pRollC,pSub,pSum,eSum,C,mult,byMult,T,E,P,K,rp};
+  return {wPy,wM2,autoW,woods,pPy,qSum,isQ,tech,help,wLab,autoB,boards,wBoard,wWood,wSub,wSum,pLab,autoR,rolls,pRollC,pSub,pSum,eSum,C,hasPrice,T,E,P,K,rp};
 }
 
 function render(){
@@ -262,7 +264,6 @@ function render(){
   $('mIns').setAttribute('aria-pressed',S.mode!=='self');$('mSelf').setAttribute('aria-pressed',S.mode==='self');
   $('srcQuote').setAttribute('aria-pressed',r.isQ);$('srcCalc').setAttribute('aria-pressed',!r.isQ);
   $('quoteCard').hidden=!r.isQ;$('calcCards').hidden=r.isQ;$('sumQ').textContent=W(r.qSum);
-  $('lIns').textContent=fx(g('sIns'));$('lSelf').textContent=fx(g('sSelf'));
   $('sumW').textContent=W(r.wSum);$('sumP').textContent=W(r.pSum);$('sumE').textContent=W(r.eSum);
   $('wBoard').placeholder=r.autoB?`자동 ${r.autoB}장`:'면적으로 자동';
   $('pRoll').placeholder=r.autoR?`자동 ${r.autoR}롤`:'면적으로 자동';
@@ -271,10 +272,8 @@ function render(){
   $('calcW').innerHTML=`인건비 <b>${W(r.wLab)}</b> (기술자 ${fx(g('wT'))}품 × ${W(r.tech)} + 조공 ${fx(g('wH'))}품 × ${W(r.help)})<br>석고 <b>${W(r.wBoard)}</b> (${r.boards}장 × ${W(g('sBoard'))}${blank(S.wBoard)&&r.wM2?`, ${fx(r.wM2)}㎡ × ${S.wLay}겹 ÷ 1.62㎡ + 로스 ${fx(g('sBLoss'))}%`:''}) · 각재 <b>${W(r.wWood)}</b> (${r.woods}개 × ${W(g('sWood'))}${blank(S.wWoodM)&&r.wPy?`, ${fx(r.wPy)}평 × 평당 ${fx(g('sWoodPy'))}개`:''}) · 부자재 <b>${W(r.wSub)}</b>`;
   $('calcP').innerHTML=`인건비 <b>${W(r.pLab)}</b> (기술자 ${fx(g('pT'))}품 + 조공 ${fx(g('pH'))}품)<br>도배지 <b>${W(r.pRollC)}</b> (${r.rolls}롤 × ${W(g('sRoll'))}${blank(S.pRoll)&&r.pPy?`, ${fx(r.pPy)}평 ÷ ${fx(r.rp)}평 + 로스 ${fx(g('sRLoss'))}%`:''}) · 부자재 <b>${W(r.pSub)}</b> (${fx(r.pPy)}평 × ${W(g('sPSub'))})`;
 
-  const mlab=S.mode==='self'?'자비':'보험';
-  $('tC').textContent=M(r.C);$('tT').textContent=M(r.T);$('tK').textContent=M(r.P);
-  $('tTl').textContent=blank(S.override)?`공사비 (${mlab} ×${fx(r.mult)})`:'확정 공사비';
-  $('warn').classList.toggle('on',r.T>0&&r.P<=0);
+  $('tC').textContent=M(r.C);$('tT').textContent=r.hasPrice?M(r.T):"미입력";$('tK').textContent=r.hasPrice?M(r.P):"—";
+  $('warn').classList.toggle('on',r.hasPrice&&r.P<=0);
   const base=Math.max(r.T,r.E,1);
   $('bar').innerHTML=[[r.C,'var(--c1)'],[r.E-r.C,'var(--c2)'],[Math.max(r.K,0),'var(--c4)']].map(([v,c])=>`<span style="width:${Math.max(v,0)/base*100}%;background:${c}"></span>`).join('');
   const rows=[
@@ -282,11 +281,11 @@ function render(){
     ...(r.isQ?S.quotes.filter(q=>num(q.v)>0).map(q=>['',esc(q.n),'',num(q.v)]):[['','목공','',r.wSum],['','도배','',r.pSum],['','기타 공정·경비','',r.eSum]]),
     ['k','시공 원가','',r.C],
     ['h','공사비와 순수익'],
-    ['','공사비',blank(S.override)?`${mlab} 현장: 원가 × ${fx(r.mult)}`:`확정 금액 (배수 기준이면 ${M(r.byMult)})`,r.T],
+    ['','확정 공사비','',r.hasPrice?r.T:null],
     ['','지출로 잡는 금액',`원가 × ${fx(g('sExp'))}`,r.E],
-    ['k','순수익','공사비 − 지출',r.P],
+    ['k','순수익','공사비 − 지출',r.hasPrice?r.P:null],
   ];
-  $('tb').innerHTML=rows.map(x=>x[0]==='h'?`<tr class="h"><td colspan="2">${x[1]}</td></tr>`:`<tr class="${x[0]}"><td>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</td><td class="num">${W(x[3])}</td></tr>`).join('');
+  $('tb').innerHTML=rows.map(x=>x[0]==='h'?`<tr class="h"><td colspan="2">${x[1]}</td></tr>`:`<tr class="${x[0]}"><td>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</td><td class="num">${x[3]===null?"—":W(x[3])}</td></tr>`).join('');
   save();
   return r;
 }
@@ -298,9 +297,9 @@ $('copyIn').addEventListener('click',()=>{
   const r=render(),g=k=>num(S[k]);
   const ex=S.items.filter(it=>num(it.v)>0).map(it=>`  - ${it.n}: ${W(num(it.v))}`).join('\n');
   const head=`[시공 원가 정산] ${S.site||'현장명 미입력'}${S.partner?' / '+S.partner:''} (${S.mode==='self'?'자비':'보험'})`;
-  const tail=`■ 공사비: ${W(r.T)}${blank(S.override)?` (원가 × ${fx(r.mult)})`:' (확정 금액)'}
+  const tail=`■ 공사비: ${r.hasPrice?W(r.T):"미입력"}
 ■ 지출(원가×${fx(g('sExp'))}): ${W(r.E)}
-■ 순수익: ${W(r.P)}`;
+■ 순수익: ${r.hasPrice?W(r.P):"—"}`;
   if(r.isQ){copy(`${head}
 ■ 시공 원가(시공팀 견적): ${W(r.C)}
 ${S.quotes.filter(q=>num(q.v)>0).map(q=>` · ${q.n}: ${W(num(q.v))}`).join('\n')}
@@ -310,9 +309,9 @@ ${tail}`);return}
  · 목공 ${W(r.wSum)} — 인건비 ${W(r.wLab)}(기술자 ${fx(g('wT'))}품, 조공 ${fx(g('wH'))}품), 석고 ${r.boards}장 ${W(r.wBoard)}, 각재 ${r.woods}개 ${W(r.wWood)}, 부자재 ${W(r.wSub)}
  · 도배 ${W(r.pSum)} — 인건비 ${W(r.pLab)}(기술자 ${fx(g('pT'))}품, 조공 ${fx(g('pH'))}품), 도배지 ${r.rolls}롤 ${W(r.pRollC)}, 부자재 ${W(r.pSub)}
  · 기타 ${W(r.eSum)}${ex?'\n'+ex:''}
-■ 공사비: ${W(r.T)}${blank(S.override)?` (원가 × ${fx(r.mult)})`:' (확정 금액)'}
+■ 공사비: ${r.hasPrice?W(r.T):"미입력"}
 ■ 지출(원가×${fx(g('sExp'))}): ${W(r.E)}
-■ 순수익: ${W(r.P)}`);
+■ 순수익: ${r.hasPrice?W(r.P):"—"}`);
 });
 
 document.querySelector('.in').addEventListener('input',e=>{
