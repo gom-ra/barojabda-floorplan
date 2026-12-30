@@ -60,7 +60,34 @@
  body.survey-print #surveySheet{box-shadow:none;border-radius:0;width:190mm;height:auto;max-width:none;max-height:277mm}
 }
 
-  </style>
+  
+/* A single editable paper. The original board is nested in the report; no preview clone. */
+.canvas-shell{overflow:auto;background:#edf2ef;min-width:0;min-height:0;overscroll-behavior:contain}
+.survey-panel,.survey-panel.open{display:block;position:static;inset:auto;background:transparent;z-index:auto}
+.survey-bar{position:sticky;top:0;z-index:9;padding:8px;gap:5px}
+.survey-bar b{margin-right:auto}
+.survey-bar button{font-size:12px;min-height:40px;padding:0 8px;white-space:nowrap}
+.survey-hint{font-size:12px}
+.survey-scroll{overflow:visible;padding:8px}
+#surveySheet{width:100%;max-width:794px;overflow:hidden}
+#surveyPlan #board{width:714px;height:326px;touch-action:none;pointer-events:auto}
+#surveySheet.plan-ink-mode #board,#surveySheet.plan-ink-mode #board *{pointer-events:none!important}
+.canvas-head{position:sticky;top:auto;bottom:0;margin:0 8px 8px;left:auto;right:auto;z-index:5;justify-content:center}
+.finish-bar,.selection-bar{position:sticky;left:auto;bottom:12px;transform:none;width:max-content;max-width:calc(100% - 12px);margin:8px auto;z-index:8}
+@media(max-width:820px){.survey-bar button{font-size:11px;min-height:40px;padding:0 7px}.survey-bar b{display:none}}
+@page{size:A4 portrait;margin:8mm}
+@media print{
+ html,body,.app,main{position:static!important;height:auto!important;width:auto!important;overflow:visible!important;background:white!important}
+ .app,main{display:block!important;padding:0!important}
+ header,.tools,.right,footer,.survey-bar,.survey-hint,.canvas-head,.finish-bar,.selection-bar,.toast,.modal-back{display:none!important}
+ .canvas-shell{position:static!important;padding:0!important;border:0!important;box-shadow:none!important;width:100%!important;height:auto!important;overflow:visible!important;background:white!important}
+ .survey-panel{display:block!important;position:static!important;background:white!important}
+ .survey-scroll{overflow:visible!important;padding:0!important}
+ #surveySheet{display:block!important;width:190mm!important;height:auto!important;max-width:none!important;max-height:277mm!important;border-radius:0!important;box-shadow:none!important;margin:auto;break-inside:avoid}
+ #surveyPlan #board{width:714px!important;height:326px!important}
+}
+
+</style>
 </head>
 <body>
 <div class="app">
@@ -88,32 +115,14 @@
       <button class="tool" data-tool="ceiling"><span class="ico">⬡</span><span><strong>천장 누수</strong><small>드래그 또는 점 찍기</small></span></button>
       <button class="tool" data-tool="wallDamage"><span class="ico" style="color:#df3c32">━</span><span><strong>벽면 누수</strong><small>빨간 선으로 표시</small></span></button>
     </aside>
-    <section class="canvas-shell">
+    <section class="canvas-shell" id="workArea">
       <div class="canvas-head"><div class="pill" id="guideText">선택 도구 · 도형을 클릭해 선택하고 끌어서 이동하세요</div></div>
-      <svg id="board" viewBox="0 0 2400 1520" xmlns="http://www.w3.org/2000/svg" aria-label="평면도 그리기 영역">
-        <defs><pattern id="smallGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8eeeb" stroke-width="1"/></pattern><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#smallGrid)"/><path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d7e0dc" stroke-width="1.3"/></pattern></defs>
-        <rect width="2400" height="1520" fill="#fff"/><rect width="2400" height="1520" fill="url(#grid)"/>
-        <g id="content"></g><g id="draft"></g><g id="exportLegend" transform="translate(2150 1380)"></g>
-      </svg>
-      <div class="finish-bar" id="finishBar"><span id="finishHint">점을 계속 찍거나 영역을 완성하세요</span><button class="done" id="finishBtn">영역 완성</button><button class="cancel" id="cancelBtn">취소</button></div>
-      <div class="selection-bar" id="selectionBar"><span id="selectionCount"></span><button class="group" id="multiGroupBtn">하나로 묶기</button><button class="group" id="spaceNameBtn">공간 이름</button><button class="group" id="dimensionBtn">치수 입력</button><button class="remove" id="multiDeleteBtn">삭제</button></div>
-    </section>
-    <aside class="right">
-      <section class="panel"><h2>선택한 항목</h2><div id="properties"><div class="empty">도면에서 항목을 선택하면<br>이름 변경과 삭제가 가능합니다.</div></div></section>
-      <section class="panel"><h2>범례</h2><div class="legend"><div class="legend-row"><span class="swatch wall"></span>벽</div><div class="legend-row"><span class="swatch door"></span>문</div><div class="legend-row"><span class="swatch ceil"></span>천장 누수 피해</div><div class="legend-row"><span class="swatch damage"></span>벽면 누수 피해</div></div></section>
-      <section class="panel"><h2>처음 사용하시나요?</h2><div class="help"><ol><li><b>벽 선</b>으로 필요한 벽을 모두 먼저 그립니다.</li><li><b>치수 기록</b>을 선택하고 측정한 벽을 눌러 mm 값을 입력합니다.</li><li>가로·세로 치수를 넣은 뒤 <b>치수 비율 맞춤</b>으로 도면 비율을 보정합니다.</li><li><b>공간 이름</b>으로 열린 공간에도 거실·주방 이름을 자유롭게 놓습니다.</li><li><b>부분 지우기</b>로 벽·빨간 피해 선·초록 피해 영역을 문질러 지웁니다.</li><li><b>천장 누수</b>는 경계를 자유롭게 드래그하고 손을 떼면 완성됩니다.</li></ol><div class="tip">💡 모바일에서는 선택 도구로 바꾼 뒤 두 손가락을 벌리거나 오므려 확대·축소하고, 두 손가락을 함께 움직여 화면을 이동합니다.</div><button class="btn small" id="sampleBtn" style="margin-top:10px;width:100%;justify-content:center">예시 평면도 불러오기</button></div></section>
-    </aside>
-  </main>
-  <footer><span><span class="dot"></span>브라우저에서만 작동하며 도면은 외부로 전송되지 않습니다.</span><span class="hide-mobile">단축키: Ctrl+Z 실행취소 · Delete 삭제 · 휠 확대/축소</span><span class="status" id="status">준비</span></footer>
-</div>
-<div class="modal-back" id="nameModal"><div class="modal"><h2>공간 이름 입력</h2><p>선택한 위치에 표시할 이름을 입력하세요. 열린 공간에도 사용할 수 있습니다.</p><input id="roomName" value="거실" maxlength="30"><div class="modal-actions"><button id="nameCancel">취소</button><button class="ok" id="nameOk">확인</button></div></div></div>
-<div class="modal-back" id="dimModal"><div class="modal"><h2>벽 치수 입력</h2><p>현장에서 측정한 실제 벽 길이를 밀리미터(mm)로 입력하세요.</p><input id="dimValue" type="number" inputmode="decimal" min="0" step="1" placeholder="예: 3200"><div class="modal-actions"><button id="dimCancel">취소</button><button class="ok" id="dimOk">치수 표시</button></div></div></div>
-<div class="survey-panel" id="surveyPanel" aria-label="현장 조사">
+      <div class="survey-panel" id="surveyPanel" aria-label="현장 조사">
  <div class="survey-bar">
-  <b>현장 조사</b><button id="surveyClose">도면으로</button><button id="surveyPen" class="active">펜</button><button id="surveyErase">지우개</button><button id="surveyFinger" aria-pressed="false">손가락: 이동</button><button id="surveyUndo">↶ 취소</button><button id="surveyRedo">↷ 다시</button><button id="surveySave">작업 저장</button><button id="surveyPrint">인쇄·PDF</button>
+  <b>현장 조사</b><button id="surveyClose">도면 위치로</button><button id="surveyPen" class="active">메모 펜</button><button id="surveyErase">메모 지우개</button><button id="surveyPlanInk" aria-pressed="false">도면 메모: 끔</button><button id="surveyFinger" aria-pressed="false">손가락: 이동</button><button id="surveyUndo">↶ 취소</button><button id="surveyRedo">↷ 다시</button><button id="surveySave">작업 저장</button><button id="surveyPrint">인쇄·PDF</button>
  </div>
- <div class="survey-hint">펜슬로 빈칸에 직접 작성하세요. 손가락은 화면 이동, 체크칸은 터치해 선택할 수 있습니다.</div>
- <div class="survey-scroll" id="surveyScroll">
+ <div class="survey-hint">위쪽은 펜슬 필기, 아래쪽은 도면 그리기. 그리기 도구를 선택하면 도면으로 이동합니다.</div>
+ <div class="survey-scroll" id="surveyPage">
   <svg id="surveySheet" viewBox="0 0 794 1123" xmlns="http://www.w3.org/2000/svg" aria-label="현장 조사 양식 자유 필기 영역">
     <rect width="794" height="1123" fill="#fff"/>
     <text x="36" y="47" font-size="25" font-weight="800" fill="#173f31">바로잡다 · 현장 조사</text>
@@ -134,11 +143,29 @@
     </g>
     <text x="432" y="239" font-size="11">보험사 또는 참고사항</text>
     <path d="M432 266H746" stroke="#cbd8d0" stroke-dasharray="3 4"/>
-    <text x="108" y="744" font-size="12" fill="#65776c">도면 작성기로 그린 피해 범위가 표시됩니다. 빈칸에 추가 필기 가능</text>
-    <g id="surveyPlan" pointer-events="none"></g><g id="surveyChecks"></g><g id="surveyInk" pointer-events="none"></g>
+    <text x="108" y="744" font-size="12" fill="#65776c">아래 영역에서 벽·문·치수·피해 범위를 직접 그리세요.</text>
+    <g id="surveyPlan"><svg id="board" x="40" y="764" width="714" height="326" viewBox="0 0 2400 1520" xmlns="http://www.w3.org/2000/svg" aria-label="평면도 그리기 영역">
+        <defs><pattern id="smallGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8eeeb" stroke-width="1"/></pattern><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#smallGrid)"/><path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d7e0dc" stroke-width="1.3"/></pattern></defs>
+        <rect width="2400" height="1520" fill="#fff"/><rect width="2400" height="1520" fill="url(#grid)"/>
+        <g id="content"></g><g id="draft"></g><g id="exportLegend" transform="translate(2150 1380)"></g>
+      </svg></g><g id="surveyChecks"></g><g id="surveyInk" pointer-events="none"></g>
   </svg>
  </div>
 </div>
+      <div class="finish-bar" id="finishBar"><span id="finishHint">점을 계속 찍거나 영역을 완성하세요</span><button class="done" id="finishBtn">영역 완성</button><button class="cancel" id="cancelBtn">취소</button></div>
+      <div class="selection-bar" id="selectionBar"><span id="selectionCount"></span><button class="group" id="multiGroupBtn">하나로 묶기</button><button class="group" id="spaceNameBtn">공간 이름</button><button class="group" id="dimensionBtn">치수 입력</button><button class="remove" id="multiDeleteBtn">삭제</button></div>
+    </section>
+    <aside class="right">
+      <section class="panel"><h2>선택한 항목</h2><div id="properties"><div class="empty">도면에서 항목을 선택하면<br>이름 변경과 삭제가 가능합니다.</div></div></section>
+      <section class="panel"><h2>범례</h2><div class="legend"><div class="legend-row"><span class="swatch wall"></span>벽</div><div class="legend-row"><span class="swatch door"></span>문</div><div class="legend-row"><span class="swatch ceil"></span>천장 누수 피해</div><div class="legend-row"><span class="swatch damage"></span>벽면 누수 피해</div></div></section>
+      <section class="panel"><h2>처음 사용하시나요?</h2><div class="help"><ol><li><b>벽 선</b>으로 필요한 벽을 모두 먼저 그립니다.</li><li><b>치수 기록</b>을 선택하고 측정한 벽을 눌러 mm 값을 입력합니다.</li><li>가로·세로 치수를 넣은 뒤 <b>치수 비율 맞춤</b>으로 도면 비율을 보정합니다.</li><li><b>공간 이름</b>으로 열린 공간에도 거실·주방 이름을 자유롭게 놓습니다.</li><li><b>부분 지우기</b>로 벽·빨간 피해 선·초록 피해 영역을 문질러 지웁니다.</li><li><b>천장 누수</b>는 경계를 자유롭게 드래그하고 손을 떼면 완성됩니다.</li></ol><div class="tip">💡 모바일에서는 선택 도구로 바꾼 뒤 두 손가락을 벌리거나 오므려 확대·축소하고, 두 손가락을 함께 움직여 화면을 이동합니다.</div><button class="btn small" id="sampleBtn" style="margin-top:10px;width:100%;justify-content:center">예시 평면도 불러오기</button></div></section>
+    </aside>
+  </main>
+  <footer><span><span class="dot"></span>브라우저에서만 작동하며 도면은 외부로 전송되지 않습니다.</span><span class="hide-mobile">단축키: Ctrl+Z 실행취소 · Delete 삭제 · 휠 확대/축소</span><span class="status" id="status">준비</span></footer>
+</div>
+<div class="modal-back" id="nameModal"><div class="modal"><h2>공간 이름 입력</h2><p>선택한 위치에 표시할 이름을 입력하세요. 열린 공간에도 사용할 수 있습니다.</p><input id="roomName" value="거실" maxlength="30"><div class="modal-actions"><button id="nameCancel">취소</button><button class="ok" id="nameOk">확인</button></div></div></div>
+<div class="modal-back" id="dimModal"><div class="modal"><h2>벽 치수 입력</h2><p>현장에서 측정한 실제 벽 길이를 밀리미터(mm)로 입력하세요.</p><input id="dimValue" type="number" inputmode="decimal" min="0" step="1" placeholder="예: 3200"><div class="modal-actions"><button id="dimCancel">취소</button><button class="ok" id="dimOk">치수 표시</button></div></div></div>
+
 
 <div class="toast" id="toast"></div>
 <script>
@@ -317,13 +344,13 @@
   board.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e),factor=e.deltaY>0?1.12:.89;zoomAt(p,factor)},{passive:false});
   function zoomAt(p,f){const nw=Math.max(300,Math.min(W*2,view.w*f)),nh=nw*H/W;const rx=(p.x-view.x)/view.w,ry=(p.y-view.y)/view.h;view={x:p.x-rx*nw,y:p.y-ry*nh,w:nw,h:nh};applyView();}
   function applyView(){board.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`)}
-  $$('.tool[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('#autoScaleBtn').onclick=autoScaleByDimensions;$('#finishBtn').onclick=finishPoly;$('#cancelBtn').onclick=()=>{cancelPoly();toast('그리기를 취소했습니다.')};
+  $('.tool[data-tool]').forEach(b=>b.onclick=()=>{surveyFocused=false;if(sheet.classList.contains('plan-ink-mode'))$('#surveyPlanInk').click();setTool(b.dataset.tool);scrollToDrawing()});$('#autoScaleBtn').onclick=()=>{surveyFocused=false;autoScaleByDimensions();scrollToDrawing()};$('#finishBtn').onclick=finishPoly;$('#cancelBtn').onclick=()=>{cancelPoly();toast('그리기를 취소했습니다.')};
   $('#nameOk').onclick=()=>{const value=$('#roomName').value.trim()||'공간',before=snapshot();if(pendingLabelPoint){items.push({id:uid(),type:'label',x:pendingLabelPoint.x,y:pendingLabelPoint.y,text:value});pendingLabelPoint=null}else{const group=items.filter(i=>i.groupId===pendingGroupId);if(!group.length)return;group.forEach(i=>i.groupName=value)}history.push(before);future=[];pendingGroupId=null;$('#nameModal').classList.remove('show');render();toast(`${value} 이름을 표시했습니다.`);};
   $('#nameCancel').onclick=()=>{$('#nameModal').classList.remove('show');pendingGroupId=null;pendingLabelPoint=null};$('#roomName').onkeydown=e=>{if(e.key==='Enter')$('#nameOk').click()};
   $('#dimOk').onclick=()=>{const wall=items.find(i=>i.id===pendingWallId&&i.type==='wall');if(!wall)return;const value=$('#dimValue').value;if(value===''||Number(value)<0){toast('올바른 치수를 입력해 주세요.');return}const before=snapshot();wall.dimension=value;wall.dimensionUpdatedAt=Date.now();history.push(before);future=[];pendingWallId=null;$('#dimModal').classList.remove('show');render();toast('벽 치수를 표시했습니다.');};
   $('#dimCancel').onclick=()=>{$('#dimModal').classList.remove('show');pendingWallId=null};$('#dimValue').onkeydown=e=>{if(e.key==='Enter')$('#dimOk').click()};
   $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
-  addEventListener('keydown',e=>{if(surveyPanel.classList.contains('open')){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?surveyRedoAction():surveyUndoAction()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();surveyRedoAction()}return}if(e.target.matches('input'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}else if(e.key==='Delete'||e.key==='Backspace')deleteSelected();else if(e.key==='Escape')cancelPoly();else if(e.key==='Enter'&&poly.length)finishPoly()});
+  addEventListener('keydown',e=>{if(surveyFocused){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?surveyRedoAction():surveyUndoAction()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();surveyRedoAction()}return}if(e.target.matches('input'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}else if(e.key==='Delete'||e.key==='Backspace')deleteSelected();else if(e.key==='Escape')cancelPoly();else if(e.key==='Enter'&&poly.length)finishPoly()});
   function toast(msg,duration=1800){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),duration)}
   function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
   function readFileText(file){if(file.text)return file.text();return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsText(file)})}
@@ -339,7 +366,7 @@
     {id:uid(),type:'door',x1:600,y1:390,x2:600,y2:475},{id:uid(),type:'ceiling',points:[{x:245,y:220},{x:365,y:205},{x:430,y:270},{x:402,y:355},{x:270,y:340},{x:220,y:285}]},{id:uid(),type:'wallDamage',x1:680,y1:155,x2:840,y2:155}
   ];history.push(before);future=[];clearSelection();render();toast('예시 평면도를 불러왔습니다.')};$('#sampleBtn').onclick=sample;
   // A survey is kept as vector ink and checked values alongside the plan JSON.
-  const surveyPanel=$('#surveyPanel'), sheet=$('#surveySheet'), ink=$('#surveyInk'), checkLayer=$('#surveyChecks'), surveyScroll=$('#surveyScroll');
+  const surveyPanel=$('#surveyPanel'), sheet=$('#surveySheet'), ink=$('#surveyInk'), checkLayer=$('#surveyChecks'), surveyScroll=$('#workArea');
   const svgNS='http://www.w3.org/2000/svg';
   const svgEl=(tag,attrs={})=>{const el=document.createElementNS(svgNS,tag);Object.entries(attrs).forEach(([key,val])=>el.setAttribute(key,String(val)));return el};
   const checkDefs=[
@@ -348,7 +375,7 @@
     ...['얼룩','변색','들뜸','처짐','파손','누수 흔적','기타'].map((name,i)=>['damage'+i,name,166+[0,76,152,228,304,380,485][i],455])
   ];
   const checkIds=new Set(checkDefs.map(d=>d[0]));
-  let survey={strokes:[],checks:[]}, surveyHistory=[],surveyFuture=[], surveyTool='pen', fingerInk=false, penGesture=null, panGesture=null, surveyEditBefore=null;
+  let surveyFocused=false;let survey={strokes:[],checks:[]}, surveyHistory=[],surveyFuture=[], surveyTool='pen', fingerInk=false, penGesture=null, panGesture=null, surveyEditBefore=null;
   function validateSurvey(value){
     if(value==null)return {strokes:[],checks:[]};
     if(!Array.isArray(value.strokes)||!Array.isArray(value.checks)||value.strokes.length>20000)throw Error('현장조사 형식 오류');
@@ -382,7 +409,7 @@
   function distanceToSegment(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-(a[0]+t*dx),p[1]-(a[1]+t*dy))}
   function surveyEraseAt(p){survey.strokes=survey.strokes.filter(s=>!s.some((a,i)=>distanceToSegment(p,a,s[i+1]||a)<13));surveyRender()}
   sheet.addEventListener('pointerdown',e=>{
-    if(penGesture||panGesture)return;
+    if(e.target.closest('#board')){surveyFocused=false;return}surveyFocused=true;if(penGesture)return;if(panGesture&&e.pointerType==='pen'){try{sheet.releasePointerCapture(panGesture.id)}catch{}panGesture=null}else if(panGesture)return;
     const target=e.target.closest('[data-survey-check]');
     if(target){e.preventDefault();surveyCheck(target.dataset.surveyCheck);return}
     if(e.button!==0&&e.pointerType==='mouse')return;
@@ -405,24 +432,18 @@
   for(const event of ['pointerup','pointercancel','lostpointercapture'])sheet.addEventListener(event,surveyEnd);
   function surveyUndoAction(){if(!surveyHistory.length)return;surveyFuture.push(clone(survey));survey=surveyHistory.pop();surveyRender()}
   function surveyRedoAction(){if(!surveyFuture.length)return;surveyHistory.push(clone(survey));survey=surveyFuture.pop();surveyRender()}
-  function surveyPlanPreview(){
-    clearSelection();render();
-    const copy=board.cloneNode(true);copy.querySelector('#draft')?.remove();copy.querySelector('#exportLegend')?.remove();
-    copy.setAttribute('id','surveyDrawing');
-    copy.setAttribute('viewBox','0 0 2400 1520');copy.setAttribute('x','40');copy.setAttribute('y','764');copy.setAttribute('width','714');copy.setAttribute('height','326');
-    for(const el of copy.querySelectorAll('[id]'))el.id='survey_'+el.id;
-    for(const el of copy.querySelectorAll('*'))for(const attr of [...el.attributes])if(attr.value.includes('url(#'))el.setAttribute(attr.name,attr.value.replace(/url\(#([\w-]+)\)/g,'url(#survey_$1)'));
-    $('#surveyPlan').replaceChildren(copy);
-  }
-  $('#surveyOpen').onclick=()=>{surveyPlanPreview();surveyRender();surveyPanel.classList.add('open')};
-  $('#surveyClose').onclick=()=>{surveyPanel.classList.remove('open')};
-  $('#surveyPen').onclick=()=>{surveyTool='pen';$('#surveyPen').classList.add('active');$('#surveyErase').classList.remove('active')};
-  $('#surveyErase').onclick=()=>{surveyTool='erase';$('#surveyErase').classList.add('active');$('#surveyPen').classList.remove('active')};
+  function scrollToDrawing(){const rect=board.getBoundingClientRect(),container=surveyScroll.getBoundingClientRect();surveyScroll.scrollTop+=rect.top-container.top-118;}
+  $('#surveyOpen').onclick=()=>{surveyFocused=true;surveyScroll.scrollTop=0};
+  $('#surveyClose').onclick=()=>{surveyFocused=false;scrollToDrawing()};
+  board.addEventListener('pointerdown',()=>{surveyFocused=false},{capture:true});
+  $('#surveyPen').onclick=()=>{surveyFocused=true;surveyTool='pen';$('#surveyPen').classList.add('active');$('#surveyErase').classList.remove('active')};
+  $('#surveyErase').onclick=()=>{surveyFocused=true;surveyTool='erase';$('#surveyErase').classList.add('active');$('#surveyPen').classList.remove('active')};
+  $('#surveyPlanInk').onclick=()=>{const enabled=$('#surveyPlanInk').getAttribute('aria-pressed')!=='true';$('#surveyPlanInk').setAttribute('aria-pressed',String(enabled));$('#surveyPlanInk').textContent=enabled?'도면 메모: 켬':'도면 메모: 끔';$('#surveyPlanInk').classList.toggle('active',enabled);sheet.classList.toggle('plan-ink-mode',enabled);surveyFocused=enabled;if(enabled)scrollToDrawing()};
   $('#surveyFinger').onclick=()=>{fingerInk=!fingerInk;$('#surveyFinger').textContent=fingerInk?'손가락: 필기':'손가락: 이동';$('#surveyFinger').setAttribute('aria-pressed',String(fingerInk));$('#surveyFinger').classList.toggle('active',fingerInk)};
   $('#surveyUndo').onclick=surveyUndoAction;$('#surveyRedo').onclick=surveyRedoAction;
   $('#surveySave').onclick=()=>$('#saveBtn').click();
-  $('#surveyPrint').onclick=()=>{surveyPlanPreview();document.body.classList.add('survey-print');requestAnimationFrame(()=>window.print())};
-  addEventListener('afterprint',()=>document.body.classList.remove('survey-print'));
+  $('#surveyPrint').onclick=()=>$('#printBtn').click();
+  
   surveyRender();
 
   render();applyView();
