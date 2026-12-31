@@ -70,8 +70,8 @@
 .survey-hint{font-size:12px}
 .survey-scroll{overflow:visible;padding:8px}
 #surveySheet{width:100%;max-width:794px;overflow:hidden}
-#surveySheet.plan-work-mode{width:100%;max-width:none;aspect-ratio:534/363;box-shadow:none;border-radius:8px}
-.survey-panel.plan-work .survey-hint{display:none}
+#surveySheet.plan-work-mode{width:100%;max-width:none;aspect-ratio:534/344;box-shadow:none;border-radius:8px}
+.survey-panel.plan-work .survey-hint,.survey-panel.plan-work .survey-bar b,.survey-panel.plan-work #surveySave,.survey-panel.plan-work #surveyPrint{display:none}
 .survey-panel.plan-work .survey-scroll{padding:4px}
 .survey-panel.plan-work .survey-bar{border-bottom:1px solid #31594a}
 #surveyPlan #board{width:714px;height:326px;touch-action:none;pointer-events:auto}
@@ -510,7 +510,7 @@
   function surveyUndoAction(){if(!surveyHistory.length)return;surveyFuture.push(clone(survey));survey=surveyHistory.pop();surveyRender()}
   function surveyRedoAction(){if(!surveyFuture.length)return;surveyHistory.push(clone(survey));survey=surveyFuture.pop();surveyRender()}
   function setPlanFocus(enabled,scroll=true){
-    sheet.setAttribute('viewBox',enabled?'130 737 534 363':'0 0 794 1123');
+    sheet.setAttribute('viewBox',enabled?'130 756 534 344':'0 0 794 1123');
     sheet.classList.toggle('plan-work-mode',enabled);surveyPanel.classList.toggle('plan-work',enabled);
     const b=$('#surveyClose');b.textContent=enabled?'정보·메모 펼치기 ↑':'도면 크게 보기 ↓';b.setAttribute('aria-pressed',String(enabled));b.classList.toggle('active',enabled);
     if(scroll)requestAnimationFrame(()=>{surveyScroll.scrollTop=0});
