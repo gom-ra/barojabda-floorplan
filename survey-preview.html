@@ -74,6 +74,10 @@
 .survey-panel.plan-work .survey-hint,.survey-panel.plan-work .survey-bar b,.survey-panel.plan-work #surveySave,.survey-panel.plan-work #surveyPrint{display:none}
 .survey-panel.plan-work .survey-scroll{padding:4px}
 .survey-panel.plan-work .survey-bar{border-bottom:1px solid #31594a}
+.png-retry[hidden],.png-retry button[hidden]{display:none!important}
+.png-retry{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:#e0f6ea;color:#173f31;font-size:12px;font-weight:700}
+.png-retry button{border:1px solid #99c5ae;background:#fff;color:#173f31;border-radius:7px;padding:7px 10px;cursor:pointer}
+@media print{.png-retry{display:none!important}}
 #surveyPlan #board{width:714px;height:326px;touch-action:none;pointer-events:auto}
 #surveySheet.plan-ink-mode #board,#surveySheet.plan-ink-mode #board *{pointer-events:none!important}
 .canvas-head{position:sticky;top:auto;bottom:0;margin:0 8px 8px;left:auto;right:auto;z-index:5;justify-content:center}
@@ -100,7 +104,7 @@
     <div class="top-actions">
       <button class="btn ghost icon" id="undoBtn" title="실행취소 (Ctrl+Z)">↶</button><button class="btn ghost icon" id="redoBtn" title="다시실행 (Ctrl+Y)">↷</button>
       <button class="btn ghost minor" id="saveBtn" aria-label="작업 JSON 저장">💾 <span class="txt">작업 저장</span></button><button class="btn ghost minor" id="loadBtn" aria-label="작업 JSON 불러오기">📂 <span class="txt">불러오기</span></button>
-      <button class="btn ghost" id="printBtn" aria-label="PDF 인쇄">🖨️ <span class="txt">인쇄·PDF</span></button><button class="btn accent" id="pngBtn" aria-label="PNG 저장">⬇ <span class="txt">PNG 저장</span></button>
+      <button class="btn ghost" id="printBtn" aria-label="PDF 인쇄">🖨️ <span class="txt">인쇄·PDF</span></button><button class="btn accent" id="pngBtn" aria-label="PNG 이미지 2장 저장">⬇ <span class="txt">PNG 2장 저장</span></button>
       <button class="btn ghost" id="surveyOpen" aria-label="현장 조사">✎ <span class="txt">현장 조사</span></button>
       <input type="file" id="fileInput" accept="application/json,.json" hidden>
     </div>
@@ -125,6 +129,7 @@
  <div class="survey-bar">
   <b>현장 조사</b><button id="surveyClose" aria-pressed="false">도면 크게 보기 ↓</button><button id="surveyWall">벽 선 그리기</button><button id="mergeWalls" title="치수를 입력하지 않은 같은 직선 벽을 합칩니다">벽선 정리</button><button id="surveyPen" class="active">메모 펜</button><button id="surveyErase">메모 지우개</button><button id="surveyPlanInk" aria-pressed="false">도면 메모: 끔</button><button id="surveyFinger" aria-pressed="false">손가락: 이동</button><button id="surveyUndo">↶ 취소</button><button id="surveyRedo">↷ 다시</button><button id="surveySave">작업 저장</button><button id="surveyPrint">인쇄·PDF</button>
  </div>
+ <div id="pngAgain" class="png-retry" hidden><span>방금 생성한 PNG 개별 저장</span><button id="pngPlanAgain">평면도만</button><button id="pngSurveyAgain">현장조사 전체</button></div>
  <div class="survey-hint">위쪽은 펜슬 필기, 도면 크게 보기를 누르면 현장 정보를 접고 넓은 작업 화면으로 전환합니다. 인쇄는 A4 한 장 그대로입니다.</div>
  <div class="survey-scroll" id="surveyPage">
   <svg id="surveySheet" viewBox="0 0 794 1123" xmlns="http://www.w3.org/2000/svg" aria-label="현장 조사 양식 자유 필기 영역">
@@ -418,7 +423,57 @@
   addEventListener('beforeprint',preparePrintView);addEventListener('afterprint',restorePrintView);
   $('#printBtn').onclick=()=>{preparePrintView();requestAnimationFrame(()=>window.print())};
   function canvasBlob(canvas,type){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('이미지 변환 실패')),type))}
-  $('#pngBtn').onclick=async()=>{const button=$('#pngBtn');button.disabled=true;clearSelection();render();try{const copy=board.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.setAttribute('width','4000');copy.setAttribute('height',String(Math.round(4000*H/W)));copy.setAttribute('viewBox',`0 0 ${W} ${H}`);const xml=new XMLSerializer().serializeToString(copy),url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'})),img=new Image();try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const c=document.createElement('canvas');c.width=4000;c.height=Math.round(4000*H/W);const x=c.getContext('2d');if(!x)throw Error();x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);const blob=await canvasBlob(c,'image/png');download(blob,'누수피해_평면도.png');toast('PNG 다운로드를 시작했습니다.')}finally{URL.revokeObjectURL(url)}}catch{alert('PNG 이미지를 만들지 못했습니다. Safari를 새로고침한 뒤 다시 시도해 주세요.')}finally{button.disabled=false}};
+  let lastPNGs=[];
+  function addPNGStyle(svg){
+    const style=document.createElementNS('http://www.w3.org/2000/svg','style');
+    style.textContent='text{font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif}';
+    svg.insertBefore(style,svg.firstChild);
+  }
+  function exportSVG(mode){
+    const copy=(mode==='plan'?board:sheet).cloneNode(true);
+    copy.removeAttribute('class');copy.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    if(mode==='plan'){
+      copy.removeAttribute('x');copy.removeAttribute('y');
+      copy.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    }else{
+      copy.setAttribute('viewBox','0 0 794 1123');
+      const nested=copy.querySelector('#board');
+      nested.setAttribute('viewBox',`0 0 ${W} ${H}`);
+      nested.setAttribute('x','40');nested.setAttribute('y','764');nested.setAttribute('width','714');nested.setAttribute('height','326');
+    }
+    addPNGStyle(copy);return copy;
+  }
+  async function rasterPNG(svg,width,height){
+    svg.setAttribute('width',String(width));svg.setAttribute('height',String(height));
+    const xml=new XMLSerializer().serializeToString(svg),url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'})),img=new Image(),canvas=document.createElement('canvas');
+    try{
+      await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('SVG 변환 실패'));img.src=url});
+      canvas.width=width;canvas.height=height;const x=canvas.getContext('2d');if(!x)throw Error('캔버스 변환 실패');
+      x.fillStyle='#fff';x.fillRect(0,0,width,height);x.drawImage(img,0,0,width,height);
+      return await canvasBlob(canvas,'image/png');
+    }finally{URL.revokeObjectURL(url);img.removeAttribute('src');canvas.width=0;canvas.height=0}
+  }
+  function showPNGDownloads(){
+    const row=$('#pngAgain');row.hidden=!lastPNGs.some(Boolean);
+    $('#pngPlanAgain').hidden=!lastPNGs[0];$('#pngSurveyAgain').hidden=!lastPNGs[1];
+  }
+  function downloadPNGAt(index){const file=lastPNGs[index];if(file)download(file.blob,file.name)}
+  $('#pngPlanAgain').onclick=()=>downloadPNGAt(0);
+  $('#pngSurveyAgain').onclick=()=>downloadPNGAt(1);
+  $('#pngBtn').onclick=async()=>{
+    const button=$('#pngBtn');button.disabled=true;lastPNGs=[];showPNGDownloads();clearSelection();render();
+    // Snapshot both views before asynchronous rasterization; editing mode and zoom stay unchanged.
+    const plan=exportSVG('plan'),report=exportSVG('report');
+    try{
+      try{lastPNGs[0]={blob:await rasterPNG(plan,4000,Math.round(4000*H/W)),name:'누수피해_평면도.png'}}catch(error){console.warn('평면도 PNG 변환 실패',error)}
+      try{lastPNGs[1]={blob:await rasterPNG(report,2480,Math.round(2480*1123/794)),name:'누수피해_현장조사_평면도.png'}}catch(error){console.warn('현장조사 PNG 변환 실패',error)}
+      showPNGDownloads();
+      downloadPNGAt(0);downloadPNGAt(1);
+      const n=lastPNGs.filter(Boolean).length;
+      toast(n===2?'PNG 2장 저장을 시작했습니다. 하나만 받았다면 개별 저장을 눌러 주세요.':n===1?'PNG 1장만 생성됐습니다. PNG 저장을 다시 눌러 주세요.':'PNG 이미지를 만들지 못했습니다. 다시 시도해 주세요.',5000);
+    }finally{button.disabled=false}
+  };
+
   const sample=()=>{const before=snapshot(),living=uid(),kitchen=uid();items=[
     ...[[150,150,600,150,'4500'],[600,150,600,500,'3500'],[600,500,150,500,'4500'],[150,500,150,150,'3500']].map(a=>({id:uid(),type:'wall',x1:a[0],y1:a[1],x2:a[2],y2:a[3],dimension:a[4],groupId:living,groupName:'거실'})),
     ...[[600,150,920,150,'3200'],[920,150,920,500,'3500'],[920,500,600,500,'3200'],[600,500,600,150,'3500']].map(a=>({id:uid(),type:'wall',x1:a[0],y1:a[1],x2:a[2],y2:a[3],dimension:a[4],groupId:kitchen,groupName:'주방'})),
