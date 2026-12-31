@@ -119,9 +119,9 @@
       <div class="canvas-head"><div class="pill" id="guideText">선택 도구 · 도형을 클릭해 선택하고 끌어서 이동하세요</div></div>
       <div class="survey-panel" id="surveyPanel" aria-label="현장 조사">
  <div class="survey-bar">
-  <b>현장 조사</b><button id="surveyClose">도면 위치로</button><button id="surveyPen" class="active">메모 펜</button><button id="surveyErase">메모 지우개</button><button id="surveyPlanInk" aria-pressed="false">도면 메모: 끔</button><button id="surveyFinger" aria-pressed="false">손가락: 이동</button><button id="surveyUndo">↶ 취소</button><button id="surveyRedo">↷ 다시</button><button id="surveySave">작업 저장</button><button id="surveyPrint">인쇄·PDF</button>
+  <b>현장 조사</b><button id="surveyClose">도면 위치로 ↓</button><button id="surveyWall">벽 선 그리기</button><button id="surveyPen" class="active">메모 펜</button><button id="surveyErase">메모 지우개</button><button id="surveyPlanInk" aria-pressed="false">도면 메모: 끔</button><button id="surveyFinger" aria-pressed="false">손가락: 이동</button><button id="surveyUndo">↶ 취소</button><button id="surveyRedo">↷ 다시</button><button id="surveySave">작업 저장</button><button id="surveyPrint">인쇄·PDF</button>
  </div>
- <div class="survey-hint">위쪽은 펜슬 필기, 아래쪽은 도면 그리기. 그리기 도구를 선택하면 도면으로 이동합니다.</div>
+ <div class="survey-hint">위쪽은 펜슬 필기, 아래쪽은 벽 선·문·치수 도구로 그리세요. 도면 위에 메모하려면 도면 메모를 켜세요.</div>
  <div class="survey-scroll" id="surveyPage">
   <svg id="surveySheet" viewBox="0 0 794 1123" xmlns="http://www.w3.org/2000/svg" aria-label="현장 조사 양식 자유 필기 영역">
     <rect width="794" height="1123" fill="#fff"/>
@@ -144,7 +144,7 @@
     <text x="432" y="239" font-size="11">보험사 또는 참고사항</text>
     <path d="M432 266H746" stroke="#cbd8d0" stroke-dasharray="3 4"/>
     <text x="108" y="744" font-size="12" fill="#65776c">아래 영역에서 벽·문·치수·피해 범위를 직접 그리세요.</text>
-    <g id="surveyPlan"><svg id="board" x="40" y="764" width="714" height="326" viewBox="0 0 2400 1520" xmlns="http://www.w3.org/2000/svg" aria-label="평면도 그리기 영역">
+    <g id="surveyPlan"><svg id="board" x="40" y="764" width="714" height="326" viewBox="0 0 2400 1520" xmlns="http://www.w3.org/2000/svg" aria-label="평면도 그리기 영역" preserveAspectRatio="xMidYMid meet">
         <defs><pattern id="smallGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8eeeb" stroke-width="1"/></pattern><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#smallGrid)"/><path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d7e0dc" stroke-width="1.3"/></pattern></defs>
         <rect width="2400" height="1520" fill="#fff"/><rect width="2400" height="1520" fill="url(#grid)"/>
         <g id="content"></g><g id="planInk" pointer-events="none"></g><g id="draft"></g><g id="exportLegend" transform="translate(2150 1380)"></g>
@@ -171,7 +171,7 @@
 <script>
 (()=>{'use strict';
   const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-  const board=$('#board'), content=$('#content'), draft=$('#draft'), props=$('#properties'), finishBar=$('#finishBar'), selectionBar=$('#selectionBar');
+  const board=$('#board'), paper=$('#surveySheet'), content=$('#content'), draft=$('#draft'), props=$('#properties'), finishBar=$('#finishBar'), selectionBar=$('#selectionBar');
   const W=2400,H=1520, baseView={x:0,y:0,w:W,h:H}; let view={...baseView};
   let items=[], selected=null, selectedIds=[], tool='select', temp=null, poly=[], hover=null, drag=null, marquee=null, ceilingStroke=null, history=[], future=[], pendingGroupId=null, pendingWallId=null, pendingLabelPoint=null, pinch=null;
   const activeTouches=new Map();
@@ -193,7 +193,9 @@
   const guides={select:'선택·이동 · 모바일에서는 두 손가락으로 확대·축소하고 화면을 이동합니다',wall:'벽 선 · 기존 벽 끝에 가까이 가면 초록 표시와 함께 자동 연결됩니다',dimension:'치수 기록 · 모든 벽을 그린 다음 치수를 넣을 벽을 누르세요',label:'공간 이름 · 닫히지 않은 공간도 원하는 위치를 눌러 이름을 표시하세요',erasePart:'부분 지우기 · 벽이나 피해 표시 위에서 지울 구간을 문지르세요',door:'문 표시 · 벽 위를 드래그하면 개구부와 90° 문 열림 표식이 생깁니다',ceiling:'천장 누수 · 경계를 자유롭게 드래그한 뒤 놓으면 자동 완성됩니다',wallDamage:'벽면 누수 · 피해가 있는 벽을 따라 드래그하세요'};
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7); const clone=x=>JSON.parse(JSON.stringify(x));
   function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-  function pt(e){const p=board.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=board.getScreenCTM();if(!matrix)return{x:0,y:0};const local=p.matrixTransform(matrix.inverse());return{x:local.x,y:local.y};}
+  function paperPoint(e){const p=paper.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=paper.getScreenCTM();return matrix?p.matrixTransform(matrix.inverse()):null;}
+  function isPlanRegion(e){const p=paperPoint(e);return !!p&&p.x>=40&&p.x<=754&&p.y>=764&&p.y<=1090;}
+  function pt(e){const p=paperPoint(e);if(!p)return{x:0,y:0};const scale=Math.min(714/view.w,326/view.h);return{x:view.x+(p.x-40-(714-view.w*scale)/2)/scale,y:view.y+(p.y-764-(326-view.h*scale)/2)/scale};}
   function snap(p){return{x:Math.round(p.x/10)*10,y:Math.round(p.y/10)*10};}
   function alignLine(start,end,force=false){const dx=end.x-start.x,dy=end.y-start.y;if(!dx&&!dy)return end;const angle=Math.abs(Math.atan2(dy,dx)*180/Math.PI);const nearHorizontal=angle<14||angle>166;const nearVertical=Math.abs(angle-90)<14;if(force){return Math.abs(dx)>=Math.abs(dy)?{x:end.x,y:start.y}:{x:start.x,y:end.y}}if(nearHorizontal)return{x:end.x,y:start.y};if(nearVertical)return{x:start.x,y:end.y};return end;}
   function wallEndpointSnap(p){const matrix=board.getScreenCTM(),scale=matrix?Math.hypot(matrix.a,matrix.b):1,radius=26/Math.max(scale,.01);let best=null,bestDistance=radius;items.filter(i=>i.type==='wall').forEach(i=>[{x:i.x1,y:i.y1},{x:i.x2,y:i.y2}].forEach(point=>{const distance=Math.hypot(p.x-point.x,p.y-point.y);if(distance<bestDistance){bestDistance=distance;best=point}}));return best?{point:{...best},snapped:true}:{point:p,snapped:false};}
@@ -258,14 +260,15 @@
   function openDimensionEditor(id){const wall=items.find(i=>i.id===id&&i.type==='wall');if(!wall)return;pendingWallId=id;$('#dimValue').value=wall.dimension??'';$('#dimModal').classList.add('show');$('#dimValue').focus();$('#dimValue').select()}
   function renderProps(){const chosen=items.filter(x=>selectedIds.includes(x.id)),active=items.find(x=>x.id===selected),grouped=chosen.length>1&&chosen.every(x=>x.groupId&&x.groupId===chosen[0].groupId),changeGroup=()=>{const before=snapshot();if(grouped)chosen.forEach(x=>{delete x.groupId;delete x.groupName});else{const groupId=uid();chosen.forEach(x=>x.groupId=groupId)}history.push(before);future=[];render()};const showBar=chosen.length>1||active?.type==='wall';selectionBar.classList.toggle('show',showBar);if(showBar){$('#selectionCount').textContent=chosen.length>1?`${chosen.length}개 선택`:'벽 선택';$('#multiGroupBtn').style.display=chosen.length>1?'':'none';$('#multiGroupBtn').textContent=grouped?'그룹 해제':'하나로 묶기';$('#multiGroupBtn').onclick=changeGroup;$('#spaceNameBtn').style.display=grouped?'':'none';$('#spaceNameBtn').onclick=()=>openNameEditor(chosen[0].groupId);$('#dimensionBtn').style.display=active?.type==='wall'?'':'none';$('#dimensionBtn').onclick=()=>openDimensionEditor(active.id);$('#multiDeleteBtn').onclick=deleteSelected}if(!chosen.length){props.innerHTML='<div class="empty">벽을 누르면 치수를 입력할 수 있고,<br>범위 선택한 벽은 공간으로 묶을 수 있습니다.</div>';return}if(chosen.length>1){const activeWall=active?.type==='wall'?active:null,name=grouped?(chosen[0].groupName||''):'';props.innerHTML=`<div class="empty" style="margin-bottom:9px"><b>${chosen.length}개 항목 선택됨</b><br>${grouped?'하나의 공간으로 묶여 있습니다.':'벽들을 묶어 하나의 공간으로 만드세요.'}</div>${grouped?`<div class="field"><label>공간 이름</label><input id="groupNameInput" value="${esc(name)}" placeholder="거실, 주방 등"></div>`:''}${activeWall?`<div class="field"><label>마지막으로 누른 벽 치수 (mm)</label><input id="activeWallDimension" type="number" value="${esc(activeWall.dimension??'')}" placeholder="예: 3200"></div>`:''}<button class="btn small" id="groupBtn" style="width:100%;justify-content:center;margin-bottom:9px">${grouped?'그룹 해제':'🔗 하나로 묶기'}</button><button class="danger" id="deleteGroupBtn">선택 항목 모두 삭제</button>`;$('#deleteGroupBtn').onclick=deleteSelected;$('#groupBtn').onclick=changeGroup;const gn=$('#groupNameInput');if(gn)gn.onchange=()=>{const before=snapshot(),value=gn.value.trim();chosen.forEach(x=>x.groupName=value);history.push(before);future=[];render()};const aw=$('#activeWallDimension');if(aw)aw.onchange=()=>{const before=snapshot();activeWall.dimension=aw.value;activeWall.dimensionUpdatedAt=Date.now();history.push(before);future=[];render()};return}const i=chosen[0];let h=`<div class="field"><label>항목 종류</label><input value="${labels[i.type]}" disabled></div>`;if(i.type==='label')h+=`<div class="field"><label>공간 이름</label><input id="labelName" value="${esc(i.text||'공간')}"></div>`;if(i.type==='wall')h+=`<div class="field"><label>실제 벽 길이 (mm)</label><input id="wallDimension" type="number" value="${esc(i.dimension??'')}" placeholder="예: 3200"></div><button class="btn small" id="flipDimension" style="width:100%;justify-content:center;margin-bottom:9px">↕ 치수선 위치 뒤집기</button>`;if(i.type==='door')h+='<button class="btn small" id="flipDoor" style="width:100%;justify-content:center;margin-bottom:9px">↔ 문 열림 방향 뒤집기</button>';h+='<button class="danger" id="deleteBtn">선택 항목 삭제</button>';props.innerHTML=h;$('#deleteBtn').onclick=deleteSelected;const ln=$('#labelName');if(ln)ln.onchange=()=>{const before=snapshot();i.text=ln.value.trim()||'공간';history.push(before);future=[];render()};const wd=$('#wallDimension');if(wd)wd.onchange=()=>{const before=snapshot();i.dimension=wd.value;i.dimensionUpdatedAt=Date.now();history.push(before);future=[];render()};const fd=$('#flipDimension');if(fd)fd.onclick=()=>{const before=snapshot();i.dimFlip=-autoDimensionSide(i);history.push(before);future=[];render()};const flip=$('#flipDoor');if(flip)flip.onclick=()=>{const before=snapshot();i.flip=i.flip===-1?1:-1;history.push(before);future=[];render()};}
   function renderLegend(){$('#exportLegend').innerHTML=`<rect x="0" y="0" width="225" height="118" rx="10" fill="#fff" stroke="#cdd7d2"/><text x="14" y="22" font-size="13" font-weight="700">범례</text><line x1="15" y1="41" x2="48" y2="41" stroke="#26332d" stroke-width="7"/><text x="59" y="45" font-size="12">벽</text><path d="M15 61 Q31 45 47 61" fill="none" stroke="#76593f" stroke-width="3"/><text x="59" y="65" font-size="12">문</text><rect x="15" y="75" width="33" height="13" fill="#18a56555" stroke="#14945b"/><text x="59" y="86" font-size="12">천장 누수 피해</text><line x1="15" y1="103" x2="48" y2="103" stroke="#df3c32" stroke-width="7"/><text x="59" y="107" font-size="12">벽면 누수 피해</text>`;}
-  function setTool(t){tool=t;cancelPoly();clearSelection();$$('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));document.body.className=t==='select'?'mode-select':'';$('#guideText').textContent=guides[t];render();}
+  function setTool(t){tool=t;$('#surveyWall').classList.toggle('active',t==='wall'&&!paper.classList.contains('plan-ink-mode'));cancelPoly();clearSelection();$$('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));document.body.className=t==='select'?'mode-select':'';$('#guideText').textContent=guides[t];render();}
   function cancelPoly(){poly=[];hover=null;temp=null;marquee=null;ceilingStroke=null;renderDraft();}
   function finishPoly(){if(poly.length<3){toast('영역을 만들려면 점이 3개 이상 필요합니다.');return}const before=snapshot();items.push({id:uid(),type:'ceiling',points:clone(poly)});history.push(before);future=[];cancelPoly();render();toast('천장 누수 피해 영역을 표시했습니다.');}
   function deleteSelected(){if(!selectedIds.length)return;const before=snapshot(),ids=new Set(selectedIds);items=items.filter(i=>!ids.has(i.id));clearSelection();history.push(before);future=[];render();toast('선택 항목을 삭제했습니다.');}
   function moveItem(i,dx,dy){if(i.type==='label'){i.x+=dx;i.y+=dy}else if(i.points){i.points.forEach(p=>{p.x+=dx;p.y+=dy});(i.eraseStrokes||[]).forEach(c=>c.points.forEach(p=>{p.x+=dx;p.y+=dy}))}else{i.x1+=dx;i.y1+=dy;i.x2+=dx;i.y2+=dy}}
-  function capturePointer(e){try{board.setPointerCapture(e.pointerId)}catch{}}
-  board.addEventListener('pointerdown',e=>{
-    if(e.button!==0)return;
+  function capturePointer(e){try{paper.setPointerCapture(e.pointerId)}catch{}}
+  paper.addEventListener('pointerdown',e=>{
+    if(paper.classList.contains('plan-ink-mode')||!isPlanRegion(e)||e.button!==0)return;
+    e.preventDefault();
     if(e.pointerType==='touch'){
       if(drawingPointer?.type==='pen')return;
       activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -275,7 +278,7 @@
         const {distance,center}=touchGeometry();
         pinch={distance,anchor:pt(center),view:{...view}};
       }
-      if(gesture){board.setPointerCapture(e.pointerId);return}
+      if(gesture){capturePointer(e);return}
     }
     if(e.pointerType==='pen'&&drawingPointer?.type==='touch'){
       cancelPointerDraft();
@@ -283,19 +286,20 @@
     }
     if(gesture||drawingPointer)return;
     drawingPointer={id:e.pointerId,type:e.pointerType};
-    board.setPointerCapture(e.pointerId);
+    capturePointer(e);
     if(e.pointerType==='touch'&&(tool==='label'||tool==='dimension')){
       pendingTap={tool,point:pt(e),x:e.clientX,y:e.clientY};
       return;
     }
     const exact=pt(e),raw=snap(exact);let p=raw;if(tool==='select'){const el=e.target.closest('[data-id]');if(!el){marquee={start:p,current:p};capturePointer(e);renderDraft();return}const clicked=items.find(x=>x.id===el.dataset.id);let ids=clicked.groupId?items.filter(x=>x.groupId===clicked.groupId).map(x=>x.id):[clicked.id];if(e.shiftKey){const set=new Set(selectedIds);ids.forEach(id=>set.has(id)?set.delete(id):set.add(id));selectedIds=[...set]}else if(!selectedIds.includes(clicked.id)){selectedIds=ids}selected=clicked.id;const moving=items.filter(x=>selectedIds.includes(x.id));drag={start:p,last:p,before:snapshot(),items:moving,clicked,moved:false};capturePointer(e);render();return}if(tool==='dimension'){const hit=nearestLine(exact,['wall']);if(!hit){toast('치수를 기록할 벽을 눌러 주세요.');return}selected=hit.line.id;selectedIds=[selected];render();openDimensionEditor(selected);return}if(tool==='label'){openLabelEditor(exact);return}if(tool==='ceiling'){const baseLength=poly.length;poly.push(p);hover=p;ceilingStroke={last:p,moved:false,baseLength};capturePointer(e);renderDraft();return}if(tool==='erasePart'){const damage=nearestLine(exact,['wallDamage']),wall=nearestLine(exact,['wall']),area=ceilingAt(exact);if(damage||wall){const hit=damage||wall;temp={type:'eraseLine',targetId:hit.line.id,t1:hit.t,t2:hit.t,x1:hit.point.x,y1:hit.point.y,x2:hit.point.x,y2:hit.point.y}}else if(area){const matrix=board.getScreenCTM(),scale=matrix?Math.hypot(matrix.a,matrix.b):1;temp={type:'eraseCeiling',targetId:area.id,points:[exact],width:32/Math.max(scale,.01)}}else{toast('지울 벽이나 피해 표시 위에서 시작해 주세요.');return}capturePointer(e);renderDraft();return}if(tool==='wall')p=wallEndpointSnap(raw).point;temp={type:tool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,snappedEnd:false};capturePointer(e);renderDraft()},{passive:false});
-  board.addEventListener('pointermove',e=>{
+  paper.addEventListener('pointermove',e=>{
+    if(paper.classList.contains('plan-ink-mode')||(!drawingPointer&&!gesture&&!isPlanRegion(e)))return;
     if(activeTouches.has(e.pointerId))activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(gesture){
       if(!pinch||activeTouches.size<2||!activeTouches.has(e.pointerId))return;
       const {distance,center}=touchGeometry();
       const w=Math.max(300,Math.min(W*2,pinch.view.w*pinch.distance/distance)),h=w*H/W;
-      const rect=board.getBoundingClientRect(),scale=Math.min(rect.width/w,rect.height/h);
+      const sheetRect=paper.getBoundingClientRect(),ratio=sheetRect.width/794,rect={left:sheetRect.left+40*ratio,top:sheetRect.top+764*ratio,width:714*ratio,height:326*ratio},scale=Math.min(rect.width/w,rect.height/h);
       if(!scale)return;
       view={x:pinch.anchor.x-w/2-(center.clientX-rect.left-rect.width/2)/scale,
         y:pinch.anchor.y-h/2-(center.clientY-rect.top-rect.height/2)/scale,w,h};
@@ -306,7 +310,7 @@
     if((drawingPointer&&drawingPointer.id!==e.pointerId)||(!drawingPointer&&e.pointerType==='touch'))return;
     if(pendingTap){if(Math.hypot(e.clientX-pendingTap.x,e.clientY-pendingTap.y)>12)pendingTap=null;return}
     const p=snap(pt(e));$('#status').textContent=`X ${Math.round(p.x)} · Y ${Math.round(p.y)} · ${Math.round(W/view.w*100)}%`;if(marquee){marquee.current=p;renderDraft();return}if(drag){const dx=p.x-drag.last.x,dy=p.y-drag.last.y;if(dx||dy){drag.items.forEach(i=>moveItem(i,dx,dy));drag.last=p;drag.moved=true;render()}return}if(ceilingStroke){const free=pt(e),matrix=board.getScreenCTM(),scale=matrix?Math.hypot(matrix.a,matrix.b):1,step=9/Math.max(scale,.01);if(Math.hypot(free.x-ceilingStroke.last.x,free.y-ceilingStroke.last.y)>=step){poly.push(free);ceilingStroke.last=free;ceilingStroke.moved=true;hover=free;renderDraft()}return}if(poly.length){hover=p;renderDraft()}if(temp){if(temp.type==='eraseCeiling'){const free=pt(e),last=temp.points[temp.points.length-1];if(Math.hypot(free.x-last.x,free.y-last.y)>temp.width*.2){temp.points.push(free);renderDraft()}return}if(temp.type==='eraseLine'){const line=items.find(i=>i.id===temp.targetId);if(line){const hit=projectOnWall(p,line);temp.t2=hit.t;temp.x2=hit.point.x;temp.y2=hit.point.y;renderDraft()}return}let end;if(temp.type==='wall'){const target=wallEndpointSnap(p);temp.snappedEnd=target.snapped;end=target.snapped?target.point:alignLine({x:temp.x1,y:temp.y1},p,e.shiftKey)}else{temp.snappedEnd=false;end=alignLine({x:temp.x1,y:temp.y1},p,e.shiftKey)}temp.x2=end.x;temp.y2=end.y;renderDraft()}},{passive:false});
-  board.addEventListener('pointerup',e=>{
+  paper.addEventListener('pointerup',e=>{
     const wasTouch=activeTouches.delete(e.pointerId);
     if(gesture){
       if(wasTouch&&activeTouches.size>=2){
@@ -336,15 +340,15 @@
     if(!activeTouches.size)gesture=false;
     if(drawingPointer?.id===e.pointerId)cancelPointerDraft();
   }
-  board.addEventListener('pointercancel',endCanceledPointer);
-  board.addEventListener('lostpointercapture',endCanceledPointer);
+  paper.addEventListener('pointercancel',endCanceledPointer);
+  paper.addEventListener('lostpointercapture',endCanceledPointer);
   board.addEventListener('contextmenu',e=>e.preventDefault());
   ['touchstart','touchmove','gesturestart','gesturechange','gestureend'].forEach(type=>board.addEventListener(type,e=>e.preventDefault(),{passive:false}));
   board.addEventListener('dblclick',e=>{if(tool==='ceiling'&&poly.length>=3){e.preventDefault();poly.pop();finishPoly();}});
   board.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e),factor=e.deltaY>0?1.12:.89;zoomAt(p,factor)},{passive:false});
   function zoomAt(p,f){const nw=Math.max(300,Math.min(W*2,view.w*f)),nh=nw*H/W;const rx=(p.x-view.x)/view.w,ry=(p.y-view.y)/view.h;view={x:p.x-rx*nw,y:p.y-ry*nh,w:nw,h:nh};applyView();}
   function applyView(){board.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`)}
-  $$('.tool[data-tool]').forEach(b=>b.onclick=()=>{surveyFocused=false;if(sheet.classList.contains('plan-ink-mode'))$('#surveyPlanInk').click();setTool(b.dataset.tool);scrollToDrawing()});$('#autoScaleBtn').onclick=()=>{surveyFocused=false;autoScaleByDimensions();scrollToDrawing()};$('#finishBtn').onclick=finishPoly;$('#cancelBtn').onclick=()=>{cancelPoly();toast('그리기를 취소했습니다.')};
+  $$('.tool[data-tool]').forEach(b=>b.onclick=()=>{surveyFocused=false;setPlanInk(false);setTool(b.dataset.tool);scrollToDrawing()});$('#autoScaleBtn').onclick=()=>{surveyFocused=false;autoScaleByDimensions();scrollToDrawing()};$('#finishBtn').onclick=finishPoly;$('#cancelBtn').onclick=()=>{cancelPoly();toast('그리기를 취소했습니다.')};
   $('#nameOk').onclick=()=>{const value=$('#roomName').value.trim()||'공간',before=snapshot();if(pendingLabelPoint){items.push({id:uid(),type:'label',x:pendingLabelPoint.x,y:pendingLabelPoint.y,text:value});pendingLabelPoint=null}else{const group=items.filter(i=>i.groupId===pendingGroupId);if(!group.length)return;group.forEach(i=>i.groupName=value)}history.push(before);future=[];pendingGroupId=null;$('#nameModal').classList.remove('show');render();toast(`${value} 이름을 표시했습니다.`);};
   $('#nameCancel').onclick=()=>{$('#nameModal').classList.remove('show');pendingGroupId=null;pendingLabelPoint=null};$('#roomName').onkeydown=e=>{if(e.key==='Enter')$('#nameOk').click()};
   $('#dimOk').onclick=()=>{const wall=items.find(i=>i.id===pendingWallId&&i.type==='wall');if(!wall)return;const value=$('#dimValue').value;if(value===''||Number(value)<0){toast('올바른 치수를 입력해 주세요.');return}const before=snapshot();wall.dimension=value;wall.dimensionUpdatedAt=Date.now();history.push(before);future=[];pendingWallId=null;$('#dimModal').classList.remove('show');render();toast('벽 치수를 표시했습니다.');};
@@ -423,7 +427,7 @@
     survey[layer]=survey[layer].filter(s=>!s.some((a,i)=>distanceToSegment(p,a,s[i+1]||a)<radius));surveyRender();
   }
   sheet.addEventListener('pointerdown',e=>{
-    if(e.target.closest('#board')){surveyFocused=false;return}surveyFocused=true;if(penGesture)return;if(panGesture&&e.pointerType==='pen'){try{sheet.releasePointerCapture(panGesture.id)}catch{}panGesture=null}else if(panGesture)return;
+    if(isPlanRegion(e)&&!sheet.classList.contains('plan-ink-mode')){surveyFocused=false;return}surveyFocused=true;if(penGesture)return;if(panGesture&&e.pointerType==='pen'){try{sheet.releasePointerCapture(panGesture.id)}catch{}panGesture=null}else if(panGesture)return;
     const target=e.target.closest('[data-survey-check]');
     if(target){e.preventDefault();surveyCheck(target.dataset.surveyCheck);return}
     if(e.button!==0&&e.pointerType==='mouse')return;
@@ -450,13 +454,15 @@
   for(const event of ['pointerup','pointercancel','lostpointercapture'])sheet.addEventListener(event,surveyEnd);
   function surveyUndoAction(){if(!surveyHistory.length)return;surveyFuture.push(clone(survey));survey=surveyHistory.pop();surveyRender()}
   function surveyRedoAction(){if(!surveyFuture.length)return;surveyHistory.push(clone(survey));survey=surveyFuture.pop();surveyRender()}
-  function scrollToDrawing(){const rect=board.getBoundingClientRect(),container=surveyScroll.getBoundingClientRect();surveyScroll.scrollTop+=rect.top-container.top-118;}
+  function scrollToDrawing(){requestAnimationFrame(()=>{const pageRect=sheet.getBoundingClientRect(),container=surveyScroll.getBoundingClientRect(),bar=$('.survey-bar');const top=surveyScroll.scrollTop+pageRect.top-container.top+(730/1123)*pageRect.height-bar.offsetHeight-8;surveyScroll.scrollTop=Math.max(0,Math.min(top,surveyScroll.scrollHeight-surveyScroll.clientHeight));});}
+  function setPlanInk(enabled){const b=$('#surveyPlanInk');b.setAttribute('aria-pressed',String(enabled));b.textContent=enabled?'도면 메모: 켬':'도면 메모: 끔';b.classList.toggle('active',enabled);sheet.classList.toggle('plan-ink-mode',enabled);surveyFocused=enabled;$('#surveyWall').classList.toggle('active',!enabled&&tool==='wall');}
+  $('#surveyWall').onclick=()=>{setPlanInk(false);setTool('wall');scrollToDrawing()};
   $('#surveyOpen').onclick=()=>{surveyFocused=true;surveyScroll.scrollTop=0};
-  $('#surveyClose').onclick=()=>{surveyFocused=false;scrollToDrawing()};
-  board.addEventListener('pointerdown',()=>{surveyFocused=false},{capture:true});
+  $('#surveyClose').onclick=()=>{setPlanInk(false);if(tool==='select')setTool('wall');scrollToDrawing()};
+  paper.addEventListener('pointerdown',e=>{if(isPlanRegion(e)&&!sheet.classList.contains('plan-ink-mode'))surveyFocused=false},{capture:true});
   $('#surveyPen').onclick=()=>{surveyFocused=true;surveyTool='pen';$('#surveyPen').classList.add('active');$('#surveyErase').classList.remove('active')};
   $('#surveyErase').onclick=()=>{surveyFocused=true;surveyTool='erase';$('#surveyErase').classList.add('active');$('#surveyPen').classList.remove('active')};
-  $('#surveyPlanInk').onclick=()=>{const enabled=$('#surveyPlanInk').getAttribute('aria-pressed')!=='true';$('#surveyPlanInk').setAttribute('aria-pressed',String(enabled));$('#surveyPlanInk').textContent=enabled?'도면 메모: 켬':'도면 메모: 끔';$('#surveyPlanInk').classList.toggle('active',enabled);sheet.classList.toggle('plan-ink-mode',enabled);surveyFocused=enabled;if(enabled)scrollToDrawing()};
+  $('#surveyPlanInk').onclick=()=>{const enabled=!sheet.classList.contains('plan-ink-mode');setPlanInk(enabled);if(enabled)scrollToDrawing()};
   $('#surveyFinger').onclick=()=>{fingerInk=!fingerInk;$('#surveyFinger').textContent=fingerInk?'손가락: 필기':'손가락: 이동';$('#surveyFinger').setAttribute('aria-pressed',String(fingerInk));$('#surveyFinger').classList.toggle('active',fingerInk)};
   $('#surveyUndo').onclick=surveyUndoAction;$('#surveyRedo').onclick=surveyRedoAction;
   $('#surveySave').onclick=()=>$('#saveBtn').click();

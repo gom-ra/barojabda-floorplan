@@ -1,5 +1,5 @@
 // Regenerate RELEASE whenever a cached file changes.
-const RELEASE = 'survey-20261231-v3-anchored';
+const RELEASE = 'survey-20261231-v4-plan-tools';
 const prefix = 'barojabda-floorplan:' + self.registration.scope + ':';
 const cacheName = prefix + RELEASE;
 const assetPaths = ['index.html', 'pwa.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
@@ -8,7 +8,7 @@ const assetURLs = assetPaths.map(path => new URL(path, self.registration.scope).
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(
     assetURLs.map(url => new Request(url, {cache: 'reload'}))
-  )));
+  )).then(()=>self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -31,6 +31,12 @@ self.addEventListener('fetch', event => {
   if (!assetURLs.includes(key)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
+    if (isApp) {
+      try {
+        const response = await fetch(new Request(request.url, {cache:'no-cache', credentials:'same-origin'}));
+        if (response.ok) { await cache.put(key,response.clone()); return response; }
+      } catch {}
+    }
     return (await cache.match(key)) || fetch(request);
   })());
 });
