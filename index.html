@@ -70,6 +70,10 @@
 .survey-hint{font-size:12px}
 .survey-scroll{overflow:visible;padding:8px}
 #surveySheet{width:100%;max-width:794px;overflow:hidden}
+#surveySheet.plan-work-mode{width:100%;max-width:none;aspect-ratio:534/363;box-shadow:none;border-radius:8px}
+.survey-panel.plan-work .survey-hint{display:none}
+.survey-panel.plan-work .survey-scroll{padding:4px}
+.survey-panel.plan-work .survey-bar{border-bottom:1px solid #31594a}
 #surveyPlan #board{width:714px;height:326px;touch-action:none;pointer-events:auto}
 #surveySheet.plan-ink-mode #board,#surveySheet.plan-ink-mode #board *{pointer-events:none!important}
 .canvas-head{position:sticky;top:auto;bottom:0;margin:0 8px 8px;left:auto;right:auto;z-index:5;justify-content:center}
@@ -119,9 +123,9 @@
       <div class="canvas-head"><div class="pill" id="guideText">선택 도구 · 도형을 클릭해 선택하고 끌어서 이동하세요</div></div>
       <div class="survey-panel" id="surveyPanel" aria-label="현장 조사">
  <div class="survey-bar">
-  <b>현장 조사</b><button id="surveyClose">도면 위치로 ↓</button><button id="surveyWall">벽 선 그리기</button><button id="surveyPen" class="active">메모 펜</button><button id="surveyErase">메모 지우개</button><button id="surveyPlanInk" aria-pressed="false">도면 메모: 끔</button><button id="surveyFinger" aria-pressed="false">손가락: 이동</button><button id="surveyUndo">↶ 취소</button><button id="surveyRedo">↷ 다시</button><button id="surveySave">작업 저장</button><button id="surveyPrint">인쇄·PDF</button>
+  <b>현장 조사</b><button id="surveyClose" aria-pressed="false">도면 크게 보기 ↓</button><button id="surveyWall">벽 선 그리기</button><button id="mergeWalls" title="치수를 입력하지 않은 같은 직선 벽을 합칩니다">벽선 정리</button><button id="surveyPen" class="active">메모 펜</button><button id="surveyErase">메모 지우개</button><button id="surveyPlanInk" aria-pressed="false">도면 메모: 끔</button><button id="surveyFinger" aria-pressed="false">손가락: 이동</button><button id="surveyUndo">↶ 취소</button><button id="surveyRedo">↷ 다시</button><button id="surveySave">작업 저장</button><button id="surveyPrint">인쇄·PDF</button>
  </div>
- <div class="survey-hint">위쪽은 펜슬 필기, 아래쪽은 벽 선·문·치수 도구로 그리세요. 도면 위에 메모하려면 도면 메모를 켜세요.</div>
+ <div class="survey-hint">위쪽은 펜슬 필기, 도면 크게 보기를 누르면 현장 정보를 접고 넓은 작업 화면으로 전환합니다. 인쇄는 A4 한 장 그대로입니다.</div>
  <div class="survey-scroll" id="surveyPage">
   <svg id="surveySheet" viewBox="0 0 794 1123" xmlns="http://www.w3.org/2000/svg" aria-label="현장 조사 양식 자유 필기 영역">
     <rect width="794" height="1123" fill="#fff"/>
@@ -199,6 +203,54 @@
   function snap(p){return{x:Math.round(p.x/10)*10,y:Math.round(p.y/10)*10};}
   function alignLine(start,end,force=false){const dx=end.x-start.x,dy=end.y-start.y;if(!dx&&!dy)return end;const angle=Math.abs(Math.atan2(dy,dx)*180/Math.PI);const nearHorizontal=angle<14||angle>166;const nearVertical=Math.abs(angle-90)<14;if(force){return Math.abs(dx)>=Math.abs(dy)?{x:end.x,y:start.y}:{x:start.x,y:end.y}}if(nearHorizontal)return{x:end.x,y:start.y};if(nearVertical)return{x:start.x,y:end.y};return end;}
   function wallEndpointSnap(p){const matrix=board.getScreenCTM(),scale=matrix?Math.hypot(matrix.a,matrix.b):1,radius=26/Math.max(scale,.01);let best=null,bestDistance=radius;items.filter(i=>i.type==='wall').forEach(i=>[{x:i.x1,y:i.y1},{x:i.x2,y:i.y2}].forEach(point=>{const distance=Math.hypot(p.x-point.x,p.y-point.y);if(distance<bestDistance){bestDistance=distance;best=point}}));return best?{point:{...best},snapped:true}:{point:p,snapped:false};}
+  // Only merge adjoining, collinear, unmeasured walls; preserve room boundaries and junctions.
+  function joinedWall(a,b,walls){
+    if(a.type!=='wall'||b.type!=='wall'||(a.groupId&&b.groupId&&a.groupId!==b.groupId))return null;
+    if((a.dimension!=null&&a.dimension!=='')||(b.dimension!=null&&b.dimension!==''))return null;
+    const ax=a.x1,ay=a.y1,dx=a.x2-ax,dy=a.y2-ay,L=Math.hypot(dx,dy),eps=.05;
+    if(L<eps)return null;
+    const ux=dx/L,uy=dy/L,along=(x,y)=>(x-ax)*ux+(y-ay)*uy,off=(x,y)=>(x-ax)*uy-(y-ay)*ux;
+    if(Math.abs(off(b.x1,b.y1))>eps||Math.abs(off(b.x2,b.y2))>eps)return null;
+    const t1=along(b.x1,b.y1),t2=along(b.x2,b.y2),lo=Math.min(t1,t2),hi=Math.max(t1,t2);
+    if(hi<-eps||lo>L+eps)return null; // never span a door gap or disconnected wall
+    const start=Math.min(0,lo),end=Math.max(L,hi);
+    // Keep endpoints used by another non-collinear wall, so dimension scaling preserves T-junctions.
+    const swallowed=[0,L,lo,hi].filter(t=>t>start+eps&&t<end-eps);
+    for(const w of walls){
+      if(w===a||w===b||w.type!=='wall')continue;
+      if(Math.abs(off(w.x1,w.y1))<=eps&&Math.abs(off(w.x2,w.y2))<=eps)continue;
+      for(const [x,y] of [[w.x1,w.y1],[w.x2,w.y2]]){
+        if(Math.abs(off(x,y))<=eps&&swallowed.some(t=>Math.abs(along(x,y)-t)<=eps))return null;
+      }
+    }
+    const out={...a,x1:ax+start*ux,y1:ay+start*uy,x2:ax+end*ux,y2:ay+end*uy};
+    if(!a.groupId&&b.groupId){out.groupId=b.groupId;if(b.groupName)out.groupName=b.groupName}
+    return out;
+  }
+  function mergeNewWall(id){
+    let count=0,changed=true;
+    while(changed){
+      changed=false;const current=items.find(w=>w.id===id);if(!current)break;
+      for(const other of items){
+        if(other===current)continue;
+        const merged=joinedWall(other,current,items);if(!merged)continue;
+        const at=items.indexOf(other);items[at]=merged;items.splice(items.indexOf(current),1);id=merged.id;count++;changed=true;break;
+      }
+    }
+    return {id,count};
+  }
+  function mergeExistingWalls(){
+    const before=snapshot();let count=0,changed=true;
+    while(changed){
+      changed=false;
+      outer:for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+        const merged=joinedWall(items[i],items[j],items);if(!merged)continue;
+        items[i]=merged;items.splice(j,1);count++;changed=true;break outer;
+      }
+    }
+    if(count){history.push(before);future=[];clearSelection();render();toast('이어진 벽 '+count+'곳을 합쳤습니다.')}
+    else toast('합칠 벽이 없습니다. 치수 입력된 벽과 분기점은 보존합니다.');
+  }
   function projectOnWall(p,wall){const dx=wall.x2-wall.x1,dy=wall.y2-wall.y1,l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((p.x-wall.x1)*dx+(p.y-wall.y1)*dy)/l2));return{t,point:{x:wall.x1+dx*t,y:wall.y1+dy*t}}}
   function nearestLine(p,types){const matrix=board.getScreenCTM(),scale=matrix?Math.hypot(matrix.a,matrix.b):1,radius=30/Math.max(scale,.01);let best=null,distance=radius;items.filter(i=>types.includes(i.type)).forEach(line=>{const hit=projectOnWall(p,line),d=Math.hypot(p.x-hit.point.x,p.y-hit.point.y);if(d<distance){distance=d;best={line,...hit}}});return best}
   function pointInPolygon(p,vs){let inside=false;for(let i=0,j=vs.length-1;i<vs.length;j=i++){const xi=vs[i].x,yi=vs[i].y,xj=vs[j].x,yj=vs[j].y,intersect=((yi>p.y)!==(yj>p.y))&&(p.x<(xj-xi)*(p.y-yi)/(yj-yi)+xi);if(intersect)inside=!inside}return inside}
@@ -299,7 +351,7 @@
       if(!pinch||activeTouches.size<2||!activeTouches.has(e.pointerId))return;
       const {distance,center}=touchGeometry();
       const w=Math.max(300,Math.min(W*2,pinch.view.w*pinch.distance/distance)),h=w*H/W;
-      const sheetRect=paper.getBoundingClientRect(),ratio=sheetRect.width/794,rect={left:sheetRect.left+40*ratio,top:sheetRect.top+764*ratio,width:714*ratio,height:326*ratio},scale=Math.min(rect.width/w,rect.height/h);
+      const matrix=paper.getScreenCTM(),origin=paper.createSVGPoint();origin.x=40;origin.y=764;const corner=origin.matrixTransform(matrix),ratio=Math.hypot(matrix.a,matrix.b),rect={left:corner.x,top:corner.y,width:714*ratio,height:326*ratio},scale=Math.min(rect.width/w,rect.height/h);
       if(!scale)return;
       view={x:pinch.anchor.x-w/2-(center.clientX-rect.left-rect.width/2)/scale,
         y:pinch.anchor.y-h/2-(center.clientY-rect.top-rect.height/2)/scale,w,h};
@@ -333,7 +385,7 @@
       selected=hit.line.id;selectedIds=[selected];render();openDimensionEditor(selected);
       return;
     }
-    if(marquee){const r=normalizedRect(marquee.start,marquee.current),large=Math.abs(r.x2-r.x1)>6||Math.abs(r.y2-r.y1)>6;selectedIds=large?items.filter(i=>rectContains(r,itemBounds(i))).map(i=>i.id):[];selected=selectedIds[0]||null;marquee=null;render();if(selectedIds.length>1)toast(`${selectedIds.length}개 항목을 선택했습니다.`);return}if(drag){const moved=drag.moved;if(moved){history.push(drag.before);future=[]}drag=null;render();return}if(ceilingStroke){const moved=ceilingStroke.moved;ceilingStroke=null;if(moved&&poly.length>=3)finishPoly();else renderDraft();return}if(!temp)return;if(temp.type==='eraseLine'||temp.type==='eraseCeiling'){const mark=temp;temp=null;mark.type==='eraseLine'?eraseLinearPart(mark):eraseCeilingPart(mark);return}const d=Math.hypot(temp.x2-temp.x1,temp.y2-temp.y1);if(d>8){const before=snapshot();items.push({...temp,id:uid()});history.push(before);future=[];selected=items[items.length-1].id;selectedIds=[selected]}temp=null;render()},{passive:false});
+    if(marquee){const r=normalizedRect(marquee.start,marquee.current),large=Math.abs(r.x2-r.x1)>6||Math.abs(r.y2-r.y1)>6;selectedIds=large?items.filter(i=>rectContains(r,itemBounds(i))).map(i=>i.id):[];selected=selectedIds[0]||null;marquee=null;render();if(selectedIds.length>1)toast(`${selectedIds.length}개 항목을 선택했습니다.`);return}if(drag){const moved=drag.moved;if(moved){history.push(drag.before);future=[]}drag=null;render();return}if(ceilingStroke){const moved=ceilingStroke.moved;ceilingStroke=null;if(moved&&poly.length>=3)finishPoly();else renderDraft();return}if(!temp)return;if(temp.type==='eraseLine'||temp.type==='eraseCeiling'){const mark=temp;temp=null;mark.type==='eraseLine'?eraseLinearPart(mark):eraseCeilingPart(mark);return}const d=Math.hypot(temp.x2-temp.x1,temp.y2-temp.y1);if(d>8){const before=snapshot();const added={...temp,id:uid()};items.push(added);const merged=added.type==='wall'?mergeNewWall(added.id):{id:added.id,count:0};history.push(before);future=[];selected=merged.id;selectedIds=[selected];if(merged.count)toast('이어진 벽을 하나로 합쳤습니다.')}temp=null;render()},{passive:false});
   function endCanceledPointer(e){
     activeTouches.delete(e.pointerId);
     if(activeTouches.size<2)pinch=null;
@@ -360,8 +412,11 @@
   function readFileText(file){if(file.text)return file.text();return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsText(file)})}
   $('#saveBtn').onclick=async()=>{const data={app:'바로잡다 누수 피해 평면도 작성기',version:4,savedAt:new Date().toISOString(),items:clone(items),survey:clone(survey)},blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,'누수피해_평면도_작업.json');toast('작업 파일 다운로드를 시작했습니다.')};
   $('#loadBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await readFileText(file));if(!data||!Array.isArray(data.items)||data.items.some(i=>!i||typeof i!=='object'||typeof i.type!=='string'||typeof i.id!=='string'))throw Error();const loadedSurvey=validateSurvey(data.survey);const before=snapshot();items=clone(data.items);survey=loadedSurvey;surveyHistory=[];surveyFuture=[];surveyRender();history.push(before);future=[];clearSelection();view={...baseView};applyView();render();toast('파일 앱에서 작업 파일을 불러왔습니다.')}catch{alert('올바른 평면도 작업 JSON 파일이 아닙니다.')}finally{e.target.value=''}};
-  let beforePrintView=null;function restorePrintView(){if(!beforePrintView)return;view=beforePrintView;beforePrintView=null;applyView()}addEventListener('afterprint',restorePrintView);
-  $('#printBtn').onclick=()=>{beforePrintView={...view};view={...baseView};applyView();clearSelection();render();requestAnimationFrame(()=>window.print())};
+  let beforePrintView=null;
+  function preparePrintView(){if(beforePrintView)return;beforePrintView={view:{...view},focused:paper.classList.contains('plan-work-mode'),scroll:$('#workArea').scrollTop};setPlanFocus(false,false);view={...baseView};applyView();clearSelection();render()}
+  function restorePrintView(){if(!beforePrintView)return;const state=beforePrintView;beforePrintView=null;setPlanFocus(state.focused,false);view=state.view;applyView();requestAnimationFrame(()=>{$('#workArea').scrollTop=state.scroll})}
+  addEventListener('beforeprint',preparePrintView);addEventListener('afterprint',restorePrintView);
+  $('#printBtn').onclick=()=>{preparePrintView();requestAnimationFrame(()=>window.print())};
   function canvasBlob(canvas,type){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('이미지 변환 실패')),type))}
   $('#pngBtn').onclick=async()=>{const button=$('#pngBtn');button.disabled=true;clearSelection();render();try{const copy=board.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.setAttribute('width','4000');copy.setAttribute('height',String(Math.round(4000*H/W)));copy.setAttribute('viewBox',`0 0 ${W} ${H}`);const xml=new XMLSerializer().serializeToString(copy),url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'})),img=new Image();try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const c=document.createElement('canvas');c.width=4000;c.height=Math.round(4000*H/W);const x=c.getContext('2d');if(!x)throw Error();x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);const blob=await canvasBlob(c,'image/png');download(blob,'누수피해_평면도.png');toast('PNG 다운로드를 시작했습니다.')}finally{URL.revokeObjectURL(url)}}catch{alert('PNG 이미지를 만들지 못했습니다. Safari를 새로고침한 뒤 다시 시도해 주세요.')}finally{button.disabled=false}};
   const sample=()=>{const before=snapshot(),living=uid(),kitchen=uid();items=[
@@ -454,11 +509,18 @@
   for(const event of ['pointerup','pointercancel','lostpointercapture'])sheet.addEventListener(event,surveyEnd);
   function surveyUndoAction(){if(!surveyHistory.length)return;surveyFuture.push(clone(survey));survey=surveyHistory.pop();surveyRender()}
   function surveyRedoAction(){if(!surveyFuture.length)return;surveyHistory.push(clone(survey));survey=surveyFuture.pop();surveyRender()}
-  function scrollToDrawing(){requestAnimationFrame(()=>{const pageRect=sheet.getBoundingClientRect(),container=surveyScroll.getBoundingClientRect(),bar=$('.survey-bar');const top=surveyScroll.scrollTop+pageRect.top-container.top+(730/1123)*pageRect.height-bar.offsetHeight-8;surveyScroll.scrollTop=Math.max(0,Math.min(top,surveyScroll.scrollHeight-surveyScroll.clientHeight));});}
+  function setPlanFocus(enabled,scroll=true){
+    sheet.setAttribute('viewBox',enabled?'130 737 534 363':'0 0 794 1123');
+    sheet.classList.toggle('plan-work-mode',enabled);surveyPanel.classList.toggle('plan-work',enabled);
+    const b=$('#surveyClose');b.textContent=enabled?'정보·메모 펼치기 ↑':'도면 크게 보기 ↓';b.setAttribute('aria-pressed',String(enabled));b.classList.toggle('active',enabled);
+    if(scroll)requestAnimationFrame(()=>{surveyScroll.scrollTop=0});
+  }
+  function scrollToDrawing(){setPlanFocus(true)}
   function setPlanInk(enabled){const b=$('#surveyPlanInk');b.setAttribute('aria-pressed',String(enabled));b.textContent=enabled?'도면 메모: 켬':'도면 메모: 끔';b.classList.toggle('active',enabled);sheet.classList.toggle('plan-ink-mode',enabled);surveyFocused=enabled;$('#surveyWall').classList.toggle('active',!enabled&&tool==='wall');}
   $('#surveyWall').onclick=()=>{setPlanInk(false);setTool('wall');scrollToDrawing()};
-  $('#surveyOpen').onclick=()=>{surveyFocused=true;surveyScroll.scrollTop=0};
-  $('#surveyClose').onclick=()=>{setPlanInk(false);if(tool==='select')setTool('wall');scrollToDrawing()};
+  $('#surveyOpen').onclick=()=>{setPlanInk(false);setPlanFocus(false);surveyFocused=true};
+  $('#surveyClose').onclick=()=>{setPlanInk(false);if(sheet.classList.contains('plan-work-mode')){setPlanFocus(false);surveyFocused=true}else{if(tool==='select')setTool('wall');scrollToDrawing()}};
+  $('#mergeWalls').onclick=()=>{setPlanInk(false);scrollToDrawing();mergeExistingWalls()};
   paper.addEventListener('pointerdown',e=>{if(isPlanRegion(e)&&!sheet.classList.contains('plan-ink-mode'))surveyFocused=false},{capture:true});
   $('#surveyPen').onclick=()=>{surveyFocused=true;surveyTool='pen';$('#surveyPen').classList.add('active');$('#surveyErase').classList.remove('active')};
   $('#surveyErase').onclick=()=>{surveyFocused=true;surveyTool='erase';$('#surveyErase').classList.add('active');$('#surveyPen').classList.remove('active')};
