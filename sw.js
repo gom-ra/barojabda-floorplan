@@ -1,5 +1,5 @@
 // Regenerate RELEASE whenever a cached file changes.
-const RELEASE = 'survey-20261231-v2-one-sheet-fix1';
+const RELEASE = 'survey-20261231-v3-anchored';
 const prefix = 'barojabda-floorplan:' + self.registration.scope + ':';
 const cacheName = prefix + RELEASE;
 const assetPaths = ['index.html', 'pwa.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];

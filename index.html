@@ -147,7 +147,7 @@
     <g id="surveyPlan"><svg id="board" x="40" y="764" width="714" height="326" viewBox="0 0 2400 1520" xmlns="http://www.w3.org/2000/svg" aria-label="평면도 그리기 영역">
         <defs><pattern id="smallGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8eeeb" stroke-width="1"/></pattern><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#smallGrid)"/><path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d7e0dc" stroke-width="1.3"/></pattern></defs>
         <rect width="2400" height="1520" fill="#fff"/><rect width="2400" height="1520" fill="url(#grid)"/>
-        <g id="content"></g><g id="draft"></g><g id="exportLegend" transform="translate(2150 1380)"></g>
+        <g id="content"></g><g id="planInk" pointer-events="none"></g><g id="draft"></g><g id="exportLegend" transform="translate(2150 1380)"></g>
       </svg></g><g id="surveyChecks"></g><g id="surveyInk" pointer-events="none"></g>
   </svg>
  </div>
@@ -354,7 +354,7 @@
   function toast(msg,duration=1800){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),duration)}
   function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
   function readFileText(file){if(file.text)return file.text();return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsText(file)})}
-  $('#saveBtn').onclick=async()=>{const data={app:'바로잡다 누수 피해 평면도 작성기',version:3,savedAt:new Date().toISOString(),items:clone(items),survey:clone(survey)},blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,'누수피해_평면도_작업.json');toast('작업 파일 다운로드를 시작했습니다.')};
+  $('#saveBtn').onclick=async()=>{const data={app:'바로잡다 누수 피해 평면도 작성기',version:4,savedAt:new Date().toISOString(),items:clone(items),survey:clone(survey)},blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,'누수피해_평면도_작업.json');toast('작업 파일 다운로드를 시작했습니다.')};
   $('#loadBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await readFileText(file));if(!data||!Array.isArray(data.items)||data.items.some(i=>!i||typeof i!=='object'||typeof i.type!=='string'||typeof i.id!=='string'))throw Error();const loadedSurvey=validateSurvey(data.survey);const before=snapshot();items=clone(data.items);survey=loadedSurvey;surveyHistory=[];surveyFuture=[];surveyRender();history.push(before);future=[];clearSelection();view={...baseView};applyView();render();toast('파일 앱에서 작업 파일을 불러왔습니다.')}catch{alert('올바른 평면도 작업 JSON 파일이 아닙니다.')}finally{e.target.value=''}};
   let beforePrintView=null;function restorePrintView(){if(!beforePrintView)return;view=beforePrintView;beforePrintView=null;applyView()}addEventListener('afterprint',restorePrintView);
   $('#printBtn').onclick=()=>{beforePrintView={...view};view={...baseView};applyView();clearSelection();render();requestAnimationFrame(()=>window.print())};
@@ -366,7 +366,7 @@
     {id:uid(),type:'door',x1:600,y1:390,x2:600,y2:475},{id:uid(),type:'ceiling',points:[{x:245,y:220},{x:365,y:205},{x:430,y:270},{x:402,y:355},{x:270,y:340},{x:220,y:285}]},{id:uid(),type:'wallDamage',x1:680,y1:155,x2:840,y2:155}
   ];history.push(before);future=[];clearSelection();render();toast('예시 평면도를 불러왔습니다.')};$('#sampleBtn').onclick=sample;
   // A survey is kept as vector ink and checked values alongside the plan JSON.
-  const surveyPanel=$('#surveyPanel'), sheet=$('#surveySheet'), ink=$('#surveyInk'), checkLayer=$('#surveyChecks'), surveyScroll=$('#workArea');
+  const surveyPanel=$('#surveyPanel'), sheet=$('#surveySheet'), ink=$('#surveyInk'), planInk=$('#planInk'), checkLayer=$('#surveyChecks'), surveyScroll=$('#workArea');
   const svgNS='http://www.w3.org/2000/svg';
   const svgEl=(tag,attrs={})=>{const el=document.createElementNS(svgNS,tag);Object.entries(attrs).forEach(([key,val])=>el.setAttribute(key,String(val)));return el};
   const checkDefs=[
@@ -375,23 +375,28 @@
     ...['얼룩','변색','들뜸','처짐','파손','누수 흔적','기타'].map((name,i)=>['damage'+i,name,166+[0,76,152,228,304,380,485][i],455])
   ];
   const checkIds=new Set(checkDefs.map(d=>d[0]));
-  let surveyFocused=false;let survey={strokes:[],checks:[]}, surveyHistory=[],surveyFuture=[], surveyTool='pen', fingerInk=false, penGesture=null, panGesture=null, surveyEditBefore=null;
+  let surveyFocused=false;let survey={strokes:[],planStrokes:[],checks:[]}, surveyHistory=[],surveyFuture=[], surveyTool='pen', fingerInk=false, penGesture=null, panGesture=null, surveyEditBefore=null;
   function validateSurvey(value){
-    if(value==null)return {strokes:[],checks:[]};
-    if(!Array.isArray(value.strokes)||!Array.isArray(value.checks)||value.strokes.length>20000)throw Error('현장조사 형식 오류');
-    return {checks:[...new Set(value.checks.filter(id=>checkIds.has(id)))],strokes:value.strokes.map(stroke=>{
-      if(!Array.isArray(stroke)||!stroke.length||stroke.length>30000||stroke.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||p[0]<0||p[0]>794||p[1]<0||p[1]>1123))throw Error('필기 형식 오류');
-      return stroke.map(p=>[p[0],p[1]]);
-    })};
+    if(value==null)return {strokes:[],planStrokes:[],checks:[]};
+    if(!Array.isArray(value.strokes)||!Array.isArray(value.checks))throw Error('현장조사 형식 오류');
+    const normalize=(list,w,h)=>{
+      if(!Array.isArray(list)||list.length>20000)throw Error('필기 형식 오류');
+      return list.map(stroke=>{
+        if(!Array.isArray(stroke)||!stroke.length||stroke.length>30000||stroke.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||p[0]<0||p[0]>w||p[1]<0||p[1]>h))throw Error('필기 형식 오류');
+        return stroke.map(p=>[p[0],p[1]]);
+      });
+    };
+    return {checks:[...new Set(value.checks.filter(id=>checkIds.has(id)))],strokes:normalize(value.strokes,794,1123),planStrokes:normalize(value.planStrokes??[],W,H)};
   }
   function surveyRemember(before){surveyHistory.push(before);if(surveyHistory.length>100)surveyHistory.shift();surveyFuture=[];surveyButtons()}
   function surveyButtons(){$('#surveyUndo').disabled=!surveyHistory.length;$('#surveyRedo').disabled=!surveyFuture.length}
-  function surveyPath(points){
+  function surveyPath(points,width=2.6){
     const d='M '+points.map(p=>p.join(' ')).join(' L ')+(points.length===1?' l .1 0':'');
-    return svgEl('path',{d,fill:'none',stroke:'#173c64','stroke-width':2.6,'stroke-linecap':'round','stroke-linejoin':'round'});
+    return svgEl('path',{d,fill:'none',stroke:'#173c64','stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round'});
   }
   function surveyRender(){
-    ink.replaceChildren(...survey.strokes.map(surveyPath));
+    ink.replaceChildren(...survey.strokes.map(s=>surveyPath(s)));
+    planInk.replaceChildren(...survey.planStrokes.map(s=>surveyPath(s,11)));
     checkLayer.replaceChildren();
     for(const [id,name,x,y] of checkDefs){
       const g=svgEl('g',{'data-survey-check':id,class:'checkTarget',role:'checkbox',tabindex:0,'aria-label':name,'aria-checked':survey.checks.includes(id)});
@@ -407,25 +412,38 @@
   function surveyCheck(id){const before=clone(survey);survey.checks=survey.checks.includes(id)?survey.checks.filter(v=>v!==id):[...survey.checks,id];surveyRemember(before);surveyRender()}
   function surveyPoint(e){const p=sheet.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=sheet.getScreenCTM();if(!m)return null;const q=p.matrixTransform(m.inverse());return [Math.round(Math.max(0,Math.min(794,q.x))*10)/10,Math.round(Math.max(0,Math.min(1123,q.y))*10)/10]}
   function distanceToSegment(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-(a[0]+t*dx),p[1]-(a[1]+t*dy))}
-  function surveyEraseAt(p){survey.strokes=survey.strokes.filter(s=>!s.some((a,i)=>distanceToSegment(p,a,s[i+1]||a)<13));surveyRender()}
+  function surveyPlanPoint(e,clamp=false){
+    const p=pt(e);
+    if(!clamp&&(p.x<0||p.x>W||p.y<0||p.y>H||p.x<view.x||p.x>view.x+view.w||p.y<view.y||p.y>view.y+view.h))return null;
+    return [Math.round(Math.max(0,Math.min(W,p.x))*10)/10,Math.round(Math.max(0,Math.min(H,p.y))*10)/10];
+  }
+  function surveyEraseAt(p,layer='strokes'){
+    const sheetScale=Math.abs(sheet.getScreenCTM()?.a)||1,boardScale=Math.abs(board.getScreenCTM()?.a)||1;
+    const radius=layer==='planStrokes'?13*sheetScale/boardScale:13;
+    survey[layer]=survey[layer].filter(s=>!s.some((a,i)=>distanceToSegment(p,a,s[i+1]||a)<radius));surveyRender();
+  }
   sheet.addEventListener('pointerdown',e=>{
     if(e.target.closest('#board')){surveyFocused=false;return}surveyFocused=true;if(penGesture)return;if(panGesture&&e.pointerType==='pen'){try{sheet.releasePointerCapture(panGesture.id)}catch{}panGesture=null}else if(panGesture)return;
     const target=e.target.closest('[data-survey-check]');
     if(target){e.preventDefault();surveyCheck(target.dataset.surveyCheck);return}
     if(e.button!==0&&e.pointerType==='mouse')return;
     if(e.pointerType==='touch'&&!fingerInk){panGesture={id:e.pointerId,y:e.clientY,top:surveyScroll.scrollTop};sheet.setPointerCapture(e.pointerId);return}
-    const p=surveyPoint(e);if(!p)return;
+    const pagePoint=surveyPoint(e);if(!pagePoint)return;
+    const isPlan=sheet.classList.contains('plan-ink-mode')&&pagePoint[0]>=40&&pagePoint[0]<=754&&pagePoint[1]>=764&&pagePoint[1]<=1090;
+    const layer=isPlan?'planStrokes':'strokes',p=isPlan?surveyPlanPoint(e):pagePoint;
+    if(!p)return;
     e.preventDefault();sheet.setPointerCapture(e.pointerId);
-    surveyEditBefore=clone(survey);penGesture={id:e.pointerId,mode:surveyTool};
-    if(surveyTool==='erase')surveyEraseAt(p);else{survey.strokes.push([p]);ink.append(surveyPath([p]))}
+    surveyEditBefore=clone(survey);penGesture={id:e.pointerId,mode:surveyTool,layer};
+    if(surveyTool==='erase')surveyEraseAt(p,layer);else{survey[layer].push([p]);(isPlan?planInk:ink).append(surveyPath([p],isPlan?11:2.6))}
+
   });
   sheet.addEventListener('pointermove',e=>{
     if(panGesture?.id===e.pointerId){surveyScroll.scrollTop=panGesture.top+panGesture.y-e.clientY;return}
     if(penGesture?.id!==e.pointerId)return;
     e.preventDefault();
     const events=e.getCoalescedEvents?.()||[];for(const ev of events.length?events:[e]){
-      const p=surveyPoint(ev);if(!p)continue;
-      if(penGesture.mode==='erase')surveyEraseAt(p);else{const stroke=survey.strokes.at(-1);stroke.push(p);ink.lastElementChild.setAttribute('d',surveyPath(stroke).getAttribute('d'))}
+      const layer=penGesture.layer,isPlan=layer==='planStrokes',p=isPlan?surveyPlanPoint(ev,true):surveyPoint(ev);if(!p)continue;
+      if(penGesture.mode==='erase')surveyEraseAt(p,layer);else{const stroke=survey[layer].at(-1);stroke.push(p);(isPlan?planInk:ink).lastElementChild.setAttribute('d',surveyPath(stroke,isPlan?11:2.6).getAttribute('d'))}
     }
   });
   function surveyEnd(e){if(panGesture?.id===e.pointerId)panGesture=null;if(penGesture?.id===e.pointerId){penGesture=null;if(JSON.stringify(surveyEditBefore)!==JSON.stringify(survey))surveyRemember(surveyEditBefore);surveyEditBefore=null;surveyRender()}}
@@ -449,6 +467,7 @@
   render();applyView();
 })();
 </script>
+
 
 <script src="./pwa.js" defer></script>
 </body>
